@@ -1294,7 +1294,7 @@ function rRaspored(){const el=$('v-raspored');if(!st.rw)st.rw=ponedjeljak(Date.n
  const forma=x=>{x=x||{datum:dani[0],radnici:RADNICI.filter(r=>r.tip!=='dan').map(r=>r.id)};
   otvori(`<h3>${x.id?'Uredi posao':'Novi posao'}</h3><div class="row"><div class="sp"><label for="rf-d">Dan</label><input type="date" id="rf-d" value="${esc(x.datum)}"></div><div style="flex:0 0 120px"><label for="rf-v">Vrijeme</label><input type="time" id="rf-v" value="${esc(x.vrijeme||'')}"></div></div>
   <label for="rf-l" style="margin-top:8px">Lokacija / kupac</label><input id="rf-l" value="${esc(x.lokacija||'')}" autofocus>
-  <label for="rf-o" style="margin-top:8px">Što se radi (nije obavezno)</label><input id="rf-o" value="${esc(x.opis||'')}">
+  <label for="rf-o" style="margin-top:8px">Što se radi (nije obavezno)</label><div class="row" style="gap:6px;margin-bottom:4px">${['Kotlovnica','Radijatori','Podno grijanje','Servis','Popis materijala'].map(k=>`<button class="sm" type="button" data-vrsta="${esc(k)}">+ ${esc(k)}</button>`).join('')}</div><input id="rf-o" value="${esc(x.opis||'')}">
   <label for="rf-p" style="margin-top:8px">Ponijeti (svaka stvar u svom redu)</label><textarea id="rf-p" rows="6" style="width:100%">${esc((x.ponijeti||[]).map(p=>p.t).join('\n'))}</textarea>
   <div style="margin-top:8px">Idu:</div>${RADNICI.map(r=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" data-rr="${esc(r.id)}" ${(x.radnici||[]).includes(r.id)?'checked':''} style="width:auto;min-height:auto">${esc(r.ime)}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="pri sp" id="rf-ok">Spremi</button>${x.id?'<button class="del" id="rf-del">Obriši</button>':''}<button id="rf-x">Odustani</button></div>`,()=>{
@@ -1302,6 +1302,7 @@ function rRaspored(){const el=$('v-raspored');if(!st.rw)st.rw=ponedjeljak(Date.n
 
    $('rf-ok').onclick=async()=>{const stari=new Map((x.ponijeti||[]).map(p=>[p.t,p]));const pon=$('rf-p').value.split('\n').map(z=>z.trim()).filter(Boolean).slice(0,80).map(t=>stari.get(t)||{t:t.slice(0,160),ok:false});const d={ponijeti:pon,datum:$('rf-d').value,vrijeme:$('rf-v').value||'',lokacija:$('rf-l').value.trim().slice(0,200),opis:$('rf-o').value.trim().slice(0,400),radnici:[...document.querySelectorAll('[data-rr]')].filter(c=>c.checked).map(c=>c.dataset.rr),uid:uid||'',ts:Date.now()};
     if(!d.datum||!d.lokacija){$('rf-l').focus();return}try{if(x.id)await db.doc('raspored/'+x.id).update(d);else await db.collection('raspored').add(d);zatvori();toast('Spremljeno')}catch(e){greska(e)}};
+   for(const b of document.querySelectorAll('[data-vrsta]'))b.onclick=()=>{const o=$('rf-o');const v=b.dataset.vrsta;const dijelovi=o.value.split(',').map(z=>z.trim()).filter(Boolean);if(!dijelovi.includes(v))dijelovi.push(v);o.value=dijelovi.join(', ')};
    if($('rf-del'))$('rf-del').onclick=async e=>{const b=e.target;if(!b.dataset.c){b.dataset.c=1;b.textContent='Sigurno?';return}try{await db.doc('raspored/'+x.id).delete();zatvori();toast('Obrisano')}catch(er){greska(er)}}})};
  if($('rs-add'))$('rs-add').onclick=()=>forma();
  const dodajPon=async id=>{const inp=el.querySelector(`[data-pin="${CSS.escape(id)}"]`);const t=(inp&&inp.value||'').trim().slice(0,160);if(!t)return;const x=RASP.find(y=>y.id===id);if(!x)return;inp.disabled=true;
