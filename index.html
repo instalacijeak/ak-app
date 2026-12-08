@@ -1092,7 +1092,7 @@ async function imena(){if(!user)return;const els=[...document.querySelectorAll('
 const potpis=u=>`<span data-u="${esc(u||'')}" data-pre="">${esc(IMENA.get(u)||'')}</span>`;
 
 /* ---------- satnica i računi ---------- */
-let RADNICI=[],SAT=[],RAC=[],PLACE=new Map(),AVANSI=[];
+let RADNICI=[],SAT=[],RAC=[],PLACE=new Map(),AVANSI=[],POZ=[];
 const stopa=r=>{const p=PLACE.get(r.id)||{};return {satnica:p.satnica??r.satnica,dnevnica:p.dnevnica??r.dnevnica}};
 const pad2=n=>String(n).padStart(2,'0');
 const danKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
@@ -1134,6 +1134,8 @@ function rSatnica(){const el=$('v-satnica');if(!st.sm)st.sm=mjKey(Date.now());co
   h+=`<div class="clk">`;
   if(ja)h+=`<p style="margin:0"><b>${esc(ja.ime)}</b></p>`;
   else if(!isAdmin){const slobodni=RADNICI.filter(r=>!r.uid);h+=mojZ?`<p class="mut" style="margin:0">Poslan zahtjev da si <b>${esc((RADNICI.find(r=>r.id===mojZ.radnik)||{}).ime||'')}</b>. Čeka se Antonijeva potvrda.</p><button class="sm" id="st-zx">Povuci zahtjev</button>`:`<label for="st-r">Tko si?</label><select id="st-r"><option value="">— odaberi svoje ime —</option>${slobodni.map(r=>`<option value="${esc(r.id)}">${esc(r.ime)}</option>`).join('')}</select><button class="pri" id="st-z" ${canWrite?'':'disabled'}>Pošalji Antoniju na potvrdu</button><p class="mut" style="margin:0">Ime se veže uz tvoj račun jednom. Promjenu može napraviti samo Antonio.</p>`}
+  if(ja){const dk=danKey(Date.now());const moji=POZ.filter(p=>p.radnik===ja.id&&p.datum>=dk).sort((a,b)=>a.datum.localeCompare(b.datum));
+   for(const p of moji)h+=p.status==='ceka'||!p.status?`<div style="border:2px solid var(--cu);border-radius:12px;padding:12px;margin:0 0 10px"><b style="font-size:18px">Možeš li ${esc(danTxt(p.datum))} na posao?</b>${p.napomena?`<div>${esc(p.napomena)}</div>`:''}<div class="row" style="margin-top:10px"><button class="pri sp big" data-pda="${esc(p.id)}">✔ Mogu</button><button class="sp big" data-pne="${esc(p.id)}">✖ Ne mogu</button></div></div>`:`<p style="margin:0 0 8px">${esc(danTxt(p.datum))}: ${p.status==='da'?'<span class="tag" style="background:#1d7a3a;color:#fff">dolaziš ✔</span>':'<span class="tag">ne dolaziš</span>'} <button class="sm" data-pmj="${esc(p.id)}">Promijeni</button></p>`}
   if(ja)h+=`<p class="mut" style="margin:0">${unutra?`Prijavljen od ${sat(last.ts)} (${danTxt(danKey(last.ts))})`:last?`Zadnja odjava ${danTxt(danKey(last.ts))} u ${sat(last.ts)}`:'Još nema prijava.'}</p>
    <button class="pri big" id="st-clk" ${canWrite?'':'disabled'}>${unutra?'Odjava s posla':'Prijava na posao'}</button><div id="st-w" class="mut"></div>`;
   h+=`</div>`;
@@ -1145,6 +1147,8 @@ function rSatnica(){const el=$('v-satnica');if(!st.sm)st.sm=mjKey(Date.now());co
   h+=`<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><div class="row" style="align-items:baseline"><b class="sp" style="font-size:18px">${esc(r.ime)}</b>
    <span>${isAdmin?(dan?`${danaR.length} dana = <b>${eur(iznos)}</b>`:`${satiTxt(o.sati)} × ${eur(sp.satnica)}/h = <b>${eur(iznos)}</b>`):(dan?`<b>${o.dana} dana</b>`:`<b>${satiTxt(o.sati)}</b>`)}</span></div>`;
   if(isAdmin)h+=`<div class="row" style="margin:6px 0;gap:6px;align-items:center"><span class="mut">${dan?'Dnevnica €':'Satnica €/h'}</span><input data-rate="${esc(r.id)}" value="${esc(String(dan?sp.dnevnica??'':sp.satnica??''))}" inputmode="decimal" style="flex:0 0 90px"><button class="sm" data-man="${esc(r.id)}">+ Ručni unos</button></div>`;
+  if(isAdmin){const dk=danKey(Date.now());const pz=POZ.filter(p=>p.radnik===r.id&&p.datum>=dk).sort((a,b)=>a.datum.localeCompare(b.datum));
+   h+=`<div class="row" style="align-items:center;margin:6px 0;gap:6px"><button class="sm" data-poz="${esc(r.id)}" ${r.uid?'':'disabled title="Radnik nije vezan uz račun"'}>📨 Pozovi na posao</button>${pz.map(p=>`<span class="tag" style="${p.status==='da'?'background:#1d7a3a;color:#fff':p.status==='ne'?'background:#b42318;color:#fff':''}" title="${esc(p.odgovor||p.napomena||'')}">${esc(danTxt(p.datum))}: ${p.status==='da'?'može ✔':p.status==='ne'?'ne može ✖':'čeka odgovor'}</span><button class="sm del" data-pozdel="${esc(p.id)}" aria-label="Obriši poziv">×</button>`).join('')}</div>`}
   if(isAdmin&&dan){const pp=pretplata(r);const av=AVANSI.filter(a=>a.radnik===r.id).sort((a,b)=>b.ts-a.ts);
    h+=`<div style="background:var(--soft,#8881);border-radius:10px;padding:10px 12px;margin:8px 0"><div class="row" style="align-items:center"><span class="sp">Pretplata: ${pp.stanje>=0?`kod njega još <b>${eur(pp.stanje)}</b>`:`duguješ mu <b>${eur(-pp.stanje)}</b>`}<br><span class="mut" style="font-size:13px">ukupno dao ${eur(pp.uplaceno)} · odrađeno ${eur(pp.skinuto)}</span></span><button class="sm pri" data-av="${esc(r.id)}">+ Dao sam novac</button></div>
    ${av.slice(0,6).map(a=>`<div class="row" style="font-size:14px;margin-top:4px;align-items:center"><span class="sp">${esc(danTxt(danKey(a.ts)))} · <b>${eur(a.iznos)}</b>${a.opis?' · '+esc(a.opis):''}</span><button class="sm del" data-avdel="${esc(a.id)}">×</button></div>`).join('')}</div>`}
@@ -1184,6 +1188,15 @@ function rSatnica(){const el=$('v-satnica');if(!st.sm)st.sm=mjKey(Date.now());co
   if(b.dataset.vok){const v=VEZ.find(x=>x.id===b.dataset.vok);if(!v)return;b.disabled=true;try{for(const r of RADNICI.filter(x=>x.uid===v.id&&x.id!==v.radnik))await db.doc('radnici/'+r.id).update({uid:''});await db.doc('radnici/'+v.radnik).update({uid:v.id});await db.doc('vezanja/'+v.id).delete();toast('Potvrđeno')}catch(er){greska(er)}return}
   if(b.dataset.vno){b.disabled=true;try{await db.doc('vezanja/'+b.dataset.vno).delete();toast('Odbijeno')}catch(er){greska(er)}return}
   if(b.dataset.vodv){if(!b.dataset.c){b.dataset.c=1;b.textContent='Sigurno?';return}b.disabled=true;try{await db.doc('radnici/'+b.dataset.vodv).update({uid:''});toast('Odvezano')}catch(er){greska(er)}return}
+  if(b.dataset.poz){const r=RADNICI.find(x=>x.id===b.dataset.poz);if(!r)return;const sutra=dodajDane(danKey(Date.now()),1);
+   otvori(`<h3>Pozovi na posao – ${esc(r.ime)}</h3><label for="pz-d">Dan</label><input type="date" id="pz-d" value="${sutra}"><label for="pz-n" style="margin-top:8px">Poruka (nije obavezno)</label><input id="pz-n" placeholder="npr. Gospić, kreće se u 7"><p class="mut">Dobit će obavijest na mobitel i odgovoriti Mogu / Ne mogu.</p><div class="row" style="margin-top:14px"><button class="pri sp" id="pz-ok">Pošalji poziv</button><button id="pz-x">Odustani</button></div>`,()=>{
+    $('pz-x').onclick=zatvori;$('pz-ok').onclick=async()=>{const d=$('pz-d').value;if(!d)return;try{await db.collection('pozivi').add({radnik:r.id,uid:r.uid,datum:d,napomena:$('pz-n').value.trim().slice(0,200),status:'ceka',ts:Date.now()});zatvori();toast('Poziv poslan')}catch(er){greska(er)}}});return}
+  if(b.dataset.pozdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Obriši?';return}try{await db.doc('pozivi/'+b.dataset.pozdel).delete();toast('Obrisano')}catch(er){greska(er)}return}
+  if(b.dataset.pda||b.dataset.pne||b.dataset.pmj){const id=b.dataset.pda||b.dataset.pne||b.dataset.pmj;
+   if(b.dataset.pmj){try{await db.doc('pozivi/'+id).update({status:'ceka',odgovor:''})}catch(er){greska(er)}return}
+   if(b.dataset.pda){b.disabled=true;try{await db.doc('pozivi/'+id).update({status:'da',odgovorTs:Date.now()});toast('Javljeno Antoniju: dolaziš')}catch(er){greska(er);b.disabled=false}return}
+   otvori(`<h3>Ne možeš?</h3><label for="pn-r">Razlog (nije obavezno)</label><input id="pn-r" placeholder="npr. imam drugi posao"><div class="row" style="margin-top:14px"><button class="pri sp" id="pn-ok">Javi Antoniju</button><button id="pn-x">Odustani</button></div>`,()=>{
+    $('pn-x').onclick=zatvori;$('pn-ok').onclick=async()=>{try{await db.doc('pozivi/'+id).update({status:'ne',odgovor:$('pn-r').value.trim().slice(0,200),odgovorTs:Date.now()});zatvori();toast('Javljeno Antoniju')}catch(er){greska(er)}}});return}
   if(b.dataset.av){const r=RADNICI.find(x=>x.id===b.dataset.av);if(!r)return;
    otvori(`<h3>Dao sam novac – ${esc(r.ime)}</h3><div class="row"><div class="sp"><label for="av-i">Iznos €</label><input id="av-i" inputmode="decimal" autofocus></div><div class="sp"><label for="av-d">Datum</label><input type="date" id="av-d" value="${danKey(Date.now())}"></div></div><label for="av-o" style="margin-top:8px">Napomena (nije obavezno)</label><input id="av-o" placeholder="npr. unaprijed za tjedan"><div class="row" style="margin-top:14px"><button class="pri sp" id="av-ok">Spremi</button><button id="av-x">Odustani</button></div>`,()=>{
     $('av-x').onclick=zatvori;$('av-ok').onclick=async()=>{const v=num($('av-i').value);if(isNaN(v)||!v){toast('Upiši iznos');return}const t=new Date(($('av-d').value||danKey(Date.now()))+'T12:00').getTime();try{await db.collection('avansi').add({radnik:r.id,iznos:v,ts:t,opis:$('av-o').value.trim().slice(0,200)});zatvori();toast('Upisano')}catch(er){greska(er)}}});return}
@@ -1410,6 +1423,7 @@ const omotDB=r=>({doc:p=>omotDoc(p),collection:n=>omotCol(n)});
   db.collection('place').onSnapshot(s=>{PLACE=new Map(s.docs.map(d=>[d.id,d.data()]));sched()},()=>{});
   db.collection('avansi').onSnapshot(s=>{AVANSI=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{})}
  db.collection('radnici').onSnapshot(s=>{RADNICI=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.red||0)-(b.red||0));sched()},()=>{});
+ db.collection('pozivi').onSnapshot(s=>{POZ=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
  let satPrvi=true;db.collection('satnica').onSnapshot(s=>{SAT=s.docs.map(d=>({id:d.id,...d.data()}));sched();if(satPrvi){satPrvi=false;setTimeout(provjeriOdjavu,1500)}},()=>{});
  db.collection('vezanja').onSnapshot(s=>{VEZ=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
  db.collection('racuni').onSnapshot(s=>{RAC=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
