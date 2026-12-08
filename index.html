@@ -51,6 +51,7 @@ body:not(.mod-ponude) nav a.pp{display:none}
 body.mod-ponude .radim{display:none}
 body.mod-x nav,body.mod-x .radim{display:none}
 body.radnik #m-pon,body.radnik #m-voz{display:none}
+body.samo-sat #m-zal,body.samo-sat #m-pon,body.samo-sat #m-rac,body.samo-sat #m-ras,body.samo-sat #m-voz,body.samo-sat .radim,body.samo-sat nav,body.samo-sat #fab{display:none!important}
 .modsw{flex-wrap:wrap}
 .clk{display:grid;gap:10px}.clk button.big{font-size:20px;min-height:64px;border-radius:14px}
 .sat-t td,.sat-t th{white-space:nowrap}.rc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
@@ -1303,7 +1304,7 @@ function rVozila(){const el=$('v-vozila');const l=VOZ.slice().sort((a,b)=>(a.red
 /* ---------- navigacija ---------- */
 function cur(){const v=(location.hash||'#dok').slice(1);return ['dok','kupci','cekaju','kalendar','katalog','fali','roba','premjesti','inventura','stanje','povijest'].includes(v)?v:'dok'}
 function primijeniMod(){document.body.classList.toggle('radnik',!isAdmin);if(!isAdmin&&['ponude','vozila'].includes(st.mod)){st.mod='zalihe';ls.set('ak_mod','zalihe')}const p=st.mod==='ponude',x=['racuni','satnica','raspored','vozila'].includes(st.mod);document.body.classList.toggle('mod-ponude',p);document.body.classList.toggle('mod-x',x);$('m-pon').classList.toggle('on',p);$('m-zal').classList.toggle('on',st.mod==='zalihe');$('m-rac').classList.toggle('on',st.mod==='racuni');$('m-sat').classList.toggle('on',st.mod==='satnica');$('m-ras').classList.toggle('on',st.mod==='raspored');$('m-voz').classList.toggle('on',st.mod==='vozila');$('h-mod').textContent='· '+({ponude:'ponude',racuni:'računi',satnica:'satnica',raspored:'raspored',vozila:'vozila'}[st.mod]||'zalihe');$('n-dok').textContent=p?'Nova ponuda':'Novi dokument';$('n-kup').textContent=p?'Ponude po kupcima':'Kupci'}
-function postaviMod(m){if(!isAdmin&&['ponude','vozila'].includes(m))return;if(st.mod===m)return;st.mod=m;ls.set('ak_mod',m);st.kupac=null;st.kgr=null;st.add=null;if(['racuni','satnica','raspored','vozila'].includes(m)){rAll();scrollTo(0,0);return}if(m==='ponude'&&!['dok','kupci','cekaju','kalendar','katalog'].includes(cur()))location.hash='#dok';else if(m==='zalihe'&&cur()==='cekaju')location.hash='#dok';else rAll();scrollTo(0,0)}
+function postaviMod(m){if(!isAdmin&&['ponude','vozila'].includes(m))return;if(window.AK_ULOGA==='satnica'&&m!=='satnica')return;if(st.mod===m)return;st.mod=m;ls.set('ak_mod',m);st.kupac=null;st.kgr=null;st.add=null;if(['racuni','satnica','raspored','vozila'].includes(m)){rAll();scrollTo(0,0);return}if(m==='ponude'&&!['dok','kupci','cekaju','kalendar','katalog'].includes(cur()))location.hash='#dok';else if(m==='zalihe'&&cur()==='cekaju')location.hash='#dok';else rAll();scrollTo(0,0)}
 function rAll(){spoji();racunaj();primijeniMod();if(['racuni','satnica','raspored','vozila'].includes(st.mod)){for(const sc of document.querySelectorAll('main>section'))sc.classList.toggle('hide',sc.id!=='v-'+st.mod);setTimeout(imena,0);if(st.mod==='racuni')rRacuni();else if(st.mod==='raspored')rRaspored();else if(st.mod==='vozila')rVozila();else rSatnica();return}const v=cur();
  for(const a of document.querySelectorAll('nav a'))a.classList.toggle('on',a.dataset.v===v);
  for(const s of document.querySelectorAll('main>section'))s.classList.toggle('hide',s.id!=='v-'+v);
@@ -1336,6 +1337,7 @@ const omotDB=r=>({doc:p=>omotDoc(p),collection:n=>omotCol(n)});
  if(!db){clearTimeout(tm);$('sync').textContent='Nije dostupno';msg('Baza nije dostupna. Provjeri internet pa osvježi.',1);canWrite=false;sched();return}
  if(user){try{uid=await user.id();isAdmin=!!(await user.isOwner());if((await user.can('data.write'))===false)canWrite=false}catch(e){}}
  if(!canWrite)msg('Imaš samo pregled. Za unos te Antonio treba odobriti.');
+ if(window.AK_ULOGA==='satnica'){document.body.classList.add('samo-sat');st.mod=null;postaviMod('satnica')}
  const got={};const need=['a','f','k','m'];
  const done=(w,s)=>{got[w]=1;if(!s.metadata.fromCache&&need.every(x=>got[x])){clearTimeout(tm);$('sync').textContent='Spremljeno u oblaku';if($('msg').textContent.startsWith('Podaci se'))msg('')}};
  const err=e=>{clearTimeout(tm);$('sync').textContent='Greška veze';console.error(e)};

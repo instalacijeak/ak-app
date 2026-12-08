@@ -78,6 +78,7 @@
         profil = await ucitajProfil();
         if (!profil || !profil.aktivan) { ekranCekanja(); return; }
         pokrenuto = true;
+        window.AK_ULOGA = profil.uloga;
         const el = document.getElementById('ak-login'); if (el) el.remove();
         dodajGumbe();
         gotovo();
@@ -344,7 +345,8 @@
     const lista = async () => {
       const { data } = await sb.from('profili').select('*').order('created_at');
       const el = m.querySelector('#ak-kl');
-      el.innerHTML = (data || []).map(p => `<div class="r"><div><b>${esc(p.ime)}</b><br><span class="mut">${p.uloga === 'vlasnik' ? 'vlasnik' : 'radnik'} · ${p.aktivan ? 'odobren' : 'čeka odobrenje'}</span></div>${p.uloga === 'vlasnik' ? '' : `<button data-id="${esc(p.id)}" data-a="${p.aktivan ? 0 : 1}">${p.aktivan ? 'Zabrani pristup' : 'Odobri'}</button>`}</div>`).join('') + '<p class="mut" style="margin-top:10px">Novog radnika dodaješ u Supabaseu: Authentication → Users → Add user (e-mail <b>ime@' + CFG.domena + '</b>, lozinka po želji, uključi Auto Confirm). Zatim ga ovdje odobri.</p>';
+      el.innerHTML = (data || []).map(p => `<div class="r"><div><b>${esc(p.ime)}</b><br><span class="mut">${p.uloga === 'vlasnik' ? 'vlasnik' : p.uloga === 'satnica' ? 'samo satnica' : 'radnik'} · ${p.aktivan ? 'odobren' : 'čeka odobrenje'}</span></div>${p.uloga === 'vlasnik' ? '' : `<span style="display:flex;gap:6px;flex-wrap:wrap"><select data-u="${esc(p.id)}" aria-label="Uloga"><option value="radnik" ${p.uloga === 'radnik' ? 'selected' : ''}>Radnik</option><option value="satnica" ${p.uloga === 'satnica' ? 'selected' : ''}>Samo satnica</option></select><button data-id="${esc(p.id)}" data-a="${p.aktivan ? 0 : 1}">${p.aktivan ? 'Zabrani pristup' : 'Odobri'}</button></span>`}</div>`).join('') + '<p class="mut" style="margin-top:10px">Novog radnika dodaješ u Supabaseu: Authentication → Users → Add user (e-mail <b>ime@' + CFG.domena + '</b>, lozinka po želji, uključi Auto Confirm). Zatim ga ovdje odobri.</p>';
+      el.querySelectorAll('select[data-u]').forEach(x => x.onchange = async () => { await sb.from('profili').update({ uloga: x.value }).eq('id', x.dataset.u); lista(); });
       el.querySelectorAll('button[data-id]').forEach(b => b.onclick = async () => { b.disabled = true; await sb.from('profili').update({ aktivan: b.dataset.a === '1' }).eq('id', b.dataset.id); lista(); });
     };
     lista();
