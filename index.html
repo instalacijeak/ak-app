@@ -1094,8 +1094,9 @@ const mjKey=t=>danKey(t).slice(0,7);
 const sat=t=>{const d=new Date(t);return pad2(d.getHours())+':'+pad2(d.getMinutes())};
 const danTxt=k=>{const[y,m,d]=k.split('-');const w=['ned','pon','uto','sri','čet','pet','sub'][new Date(+y,+m-1,+d).getDay()];return `${w} ${d}.${m}.`};
 const mjTxt=k=>{const[y,m]=k.split('-');return ['siječanj','veljača','ožujak','travanj','svibanj','lipanj','srpanj','kolovoz','rujan','listopad','studeni','prosinac'][+m-1]+' '+y};
-const lokLink=e=>e&&e.lat!=null?`<a href="https://maps.google.com/?q=${+e.lat},${+e.lng}" target="_blank" rel="noopener" title="Lokacija">📍</a>`:'<span class="mut" title="Bez lokacije">–</span>';
-function getLok(){return new Promise(res=>{try{if(!navigator.geolocation)return res(null);let gotov=false;const t=setTimeout(()=>{if(!gotov){gotov=true;res(null)}},12000);
+const lokLink=e=>e&&e.lat!=null?`<a href="https://maps.google.com/?q=${+e.lat},${+e.lng}" target="_blank" rel="noopener" title="Lokacija">📍</a>`:(TRAZI_LOK?'<span class="mut" title="Bez lokacije">–</span>':'');
+const TRAZI_LOK=false; // lokacija isključena dok se Antonio ne dogovori s dečkima
+function getLok(){if(!TRAZI_LOK)return Promise.resolve(null);return new Promise(res=>{try{if(!navigator.geolocation)return res(null);let gotov=false;const t=setTimeout(()=>{if(!gotov){gotov=true;res(null)}},12000);
  navigator.geolocation.getCurrentPosition(p=>{if(gotov)return;gotov=true;clearTimeout(t);res({lat:Math.round(p.coords.latitude*1e6)/1e6,lng:Math.round(p.coords.longitude*1e6)/1e6,acc:Math.round(p.coords.accuracy||0)})},()=>{if(gotov)return;gotov=true;clearTimeout(t);res(null)},{enableHighAccuracy:true,timeout:11000,maximumAge:60000})}catch(e){res(null)}})}
 let VEZ=[];const imeUid=u=>{const r=RADNICI.find(x=>x.uid&&x.uid===u);return r?esc(r.ime.replace(/ \(.*\)/,'')):(u&&u===uid&&isAdmin?'Antonio':potpis(u))};function mojRadnik(){return (uid&&RADNICI.find(x=>x.uid&&x.uid===uid))||null}
 function obracun(rid,mj){
