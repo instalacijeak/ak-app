@@ -1,5 +1,5 @@
 // AK Instalacije – service worker: omogućuje instalaciju aplikacije; podaci idu uvijek s mreže
-const V='ak-v3', OSNOVA=['./','index.html','shim.js','mkpdf.js','manifest.json','icon-192.png','icon-512.png','logo.jpg'];
+const V='ak-v4', OSNOVA=['./','index.html','shim.js','mkpdf.js','manifest.json','icon-192.png','icon-512.png','logo.jpg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(OSNOVA)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

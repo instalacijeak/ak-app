@@ -582,23 +582,29 @@ function fabSheet(slusa){
 }
 function fabTekst(){const t=$('fg-t');return t?t.value:''}
 function fabDodaj(text){const t=$('fg-t');if(!t)return;t.value=t.value?t.value+text:text.replace(/^\s+/,'');const f=$('fg-fin');if(f)f.textContent=t.value;const ph=$('fg-ph');if(ph)ph.remove()}
-let fabHold=false,fabT0=0,dState='idle';
+let fabHold=false,fabT0=0,dState='idle',fabLatch=false,fabStopNext=false;
 function fabDown(e){
  if(!dict){return}
  e.preventDefault();try{$('fab').setPointerCapture(e.pointerId)}catch(er){}
+ if(fabLatch){fabStopNext=true;return}
  fabHold=true;fabT0=Date.now();
  const p=dict.start({language:'hr'});
- p.catch(er=>{const c=er&&er.code;fabHold=false;$('fab').classList.remove('on');const s=$('fg-st');if(s){s.textContent=c==='not_granted'?'Mikrofon nije dopušten. Dopusti ga u izborniku Dopuštenja aplikacije ili klikni "Ispravi tekst" i koristi mikrofon na tipkovnici.':c==='unavailable'?'Govor ovdje nije dostupan — klikni "Ispravi tekst" i koristi mikrofon na tipkovnici.':c==='dismissed'?'Zatvorio si pitanje za mikrofon — drži gumb ponovno i odaberi Dopusti.':c==='stopped'?'Mikrofon je tek tražio dopuštenje — sad ponovno drži gumb i govori.':'Mikrofon nije krenuo ('+(c||'greška')+'), probaj ponovno.'}});
+ p.catch(er=>{const c=er&&er.code;fabHold=false;fabLatch=false;$('fab').classList.remove('on');const s=$('fg-st');if(s){s.textContent=c==='not_granted'?'Mikrofon nije dopušten. Dopusti ga u izborniku Dopuštenja aplikacije ili klikni "Ispravi tekst" i koristi mikrofon na tipkovnici.':c==='unavailable'?'Govor ovdje nije dostupan — klikni "Ispravi tekst" i koristi mikrofon na tipkovnici.':c==='dismissed'?'Zatvorio si pitanje za mikrofon — drži gumb ponovno i odaberi Dopusti.':c==='stopped'?'Mikrofon je tek tražio dopuštenje — sad ponovno drži gumb i govori.':'Mikrofon nije krenuo ('+(c||'greška')+'), probaj ponovno.'}});
  $('fab').classList.add('on');
  if($('sheet').classList.contains('hide')||!$('fg-t'))fabSheet(true);
  else{const s=$('fg-st');if(s)s.textContent='Slušam… pusti gumb kad završiš.';const ph=$('fg-ph');if(ph)ph.remove();$('fg-plan').innerHTML=''}
 }
 function fabUp(){
- if(!dict||!fabHold)return;fabHold=false;$('fab').classList.remove('on');
+ if(fabStopNext){fabStopNext=false;fabLatch=false;fabZavrsi();return}
+ if(!dict||!fabHold)return;fabHold=false;
+ if(Date.now()-fabT0<450){fabLatch=true;const s=$('fg-st');if(s)s.textContent='Slušam… stisni mikrofon ponovno kad završiš.';return}
+ fabZavrsi()}
+function fabZavrsi(){
+ $('fab').classList.remove('on');
  if(dState==='starting'){const s=$('fg-st');if(s)s.textContent='Ako se pojavilo pitanje za mikrofon, odaberi Dopusti, pa ponovno drži gumb i govori.';return}
  const s=$('fg-st');if(s)s.textContent='Obrađujem…';
  dict.stop().catch(()=>{}).then(()=>{const par=$('fg-par');if(par)par.textContent='';
-  if(!fabTekst().trim()){if(s)s.textContent=Date.now()-fabT0<700?'Drži gumb pritisnut dok govoriš.':'Nisam ništa čuo — probaj ponovno.';return}
+  if(!fabTekst().trim()){if(s)s.textContent='Nisam ništa čuo — probaj ponovno.';return}
   fabIzvrsi()});
 }
 const PRAVILA=`NAVIKE NAŠIH MAJSTORA (vrijede ako nije drukčije rečeno):
@@ -669,7 +675,7 @@ function crtajPlan(){
   if(b.dataset.alt){const x=p.stavke[+b.dataset.alt];const old=x.id;x.id=b.dataset.id;x.alt=[old,...x.alt.filter(y=>y!==x.id)].slice(0,4);x.open=false;if(x.izraz)nauci(x.izraz,x.id);crtajPlan();return}
   if(b.dataset.nj){const x=p.nejasno[+b.dataset.nj];p.stavke.push({id:b.dataset.id,kol:x.kol,izraz:x.izraz,alt:x.kandidati.filter(y=>y!==b.dataset.id),open:false});nauci(x.izraz,b.dataset.id);p.nejasno.splice(+b.dataset.nj,1);crtajPlan();$('fg-st').textContent=p.nejasno.length?'Odaberi i ostale.':'Zapamtio sam. Provjeri pa potvrdi.';return}
   if(b.dataset.nx){p.nejasno.splice(+b.dataset.nx,1);crtajPlan();return}
-  if(b.id==='fg-ne'){fabPlan=null;$('fg-plan').innerHTML='';const t=$('fg-t');if(t)t.value='';const f=$('fg-fin');if(f)f.textContent='';$('fg-st').textContent=dict?'Drži gumb i reci ponovno.':'Izgovori ponovno pa Izvrši.';return}
+  if(b.id==='fg-ne'){fabPlan=null;$('fg-plan').innerHTML='';const t=$('fg-t');if(t)t.value='';const f=$('fg-fin');if(f)f.textContent='';$('fg-st').textContent=dict?'Drži gumb dok govoriš ili ga stisni jednom pa ponovno kad završiš.':'Izgovori ponovno pa Izvrši.';return}
   if(b.id!=='fg-pot')return;b.disabled=true;
   if(p.radnja==='fali'){const t=[p.opis,...p.stavke.map(x=>A.get(x.id).naziv)].filter(Boolean).join(', ');try{await db.collection('fali').add({tekst:t.slice(0,200),lok:p.do||st.lok,ts:Date.now(),uid:uid||'',gotovo:false})}catch(er){greska(er);return}zatvori();toast('Dodano na popis Fali');return}
   let id=kid&&kid.id;
@@ -1368,7 +1374,7 @@ if(isAdmin){ db.collection('vozila').onSnapshot(s=>{VOZ=s.docs.map(d=>({id:d.id,
  downloads=await claude.use('downloads');
  sample=await claude.use('sample');
  dict=await claude.use('dictation');window.addEventListener('akblob',()=>sched());
- if(dict){dict.onState(({state})=>{dState=state;if(state==='listening'&&!fabHold&&$('fg-t')){dict.stop().catch(()=>{});const fs=$('fg-st');if(fs)fs.textContent='Mikrofon je dopušten — sad drži gumb i govori.';return}if($('fg-t')){const fs=$('fg-st');if(fs&&state==='listening')fs.textContent='Slušam… pusti gumb kad završiš.';return}const m=$('mic');if(!m)return;const on=state!=='idle';m.classList.toggle('on',on);m.querySelector('span').textContent=on?'Gotovo':'Govori';const g=$('gst');if(g&&state==='listening')g.textContent='Slušam… reci sve pa klikni Gotovo'});
+ if(dict){dict.onState(({state})=>{dState=state;if(state==='idle'&&fabLatch){fabLatch=false;fabStopNext=false;fabZavrsi();return}if(state==='listening'&&!fabHold&&!fabLatch&&$('fg-t')){dict.stop().catch(()=>{});const fs=$('fg-st');if(fs)fs.textContent='Mikrofon je dopušten — sad drži gumb i govori.';return}if($('fg-t')){const fs=$('fg-st');if(fs&&state==='listening')fs.textContent=fabLatch?'Slušam… stisni mikrofon ponovno kad završiš.':'Slušam… pusti gumb kad završiš.';return}const m=$('mic');if(!m)return;const on=state!=='idle';m.classList.toggle('on',on);m.querySelector('span').textContent=on?'Gotovo':'Govori';const g=$('gst');if(g&&state==='listening')g.textContent='Slušam… reci sve pa klikni Gotovo'});
   dict.onPartial(({text})=>{if($('fg-t')){const p=$('fg-par');if(p)p.textContent=text?(fabTekst()?' ':'')+text:'';const ph=$('fg-ph');if(ph&&text)ph.remove();return}const g=$('gst');if(g&&text)g.textContent='… '+text});
   dict.onFinal(({text})=>{if($('fg-t')){fabDodaj(text);const p=$('fg-par');if(p)p.textContent='';return}const g=$('glas');if(g)g.value=g.value?g.value+text:text.replace(/^\s+/,'')});}
  sched();
