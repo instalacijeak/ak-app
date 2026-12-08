@@ -2,6 +2,7 @@
    Aplikacija (index.html) ostaje ista; ovdje su prijava, baza, datoteke, diktiranje, AI i preuzimanja. */
 (function () {
   'use strict';
+  const VAPID = 'BIV6P3p0XlnGJJmHWd9gqsSkDHnhCh72rLQXjGZnEvFc4VOY0HR-AaQ9ifjsUpJyQ0GOo_AD7hnahzbLa9qypOM';
   const CFG = {
     url: 'https://zbisdrsexfxmcmqdrspt.supabase.co',
     key: 'sb_publishable__Cu8RGo6HNhQJxl7pXw-Fg_N-hOa_Em',
@@ -11,6 +12,7 @@
   // stari Claude ID-jevi -> imena (podaci prije prelaska)
   const STARI = { 'u_KJ4LFzPHBjBOX6gdBUcOSg': 'Antonio' };
 
+  if (location.hash === '#satnica') { try { localStorage.setItem('ak_mod', 'satnica'); } catch (e) { } history.replaceState(null, '', location.pathname); }
   let sb = null, sesija = null, profil = null;
   let gotovo; const spreman = new Promise(r => (gotovo = r));
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,6 +85,7 @@
         ping(); setInterval(ping, 120000); document.addEventListener('visibilitychange', ping);
         const el = document.getElementById('ak-login'); if (el) el.remove();
         dodajGumbe();
+        obavijestiStart();
         gotovo();
       }, 0);
     });
@@ -348,9 +351,10 @@
   }
   async function postavke() {
     const m = document.createElement('div'); m.className = 'ak-modal';
-    m.innerHTML = '<div class="in"><h3>Korisnici</h3><div id="ak-kl">Učitavam…</div><h3 style="margin-top:22px">Uvoz iz stare aplikacije</h3><p class="mut">Odaberi datoteku <b>AK_izvoz_….json</b> koju si spremio iz stare aplikacije (gumb „Izvezi sve” na kartici Zalihe).</p><input type="file" id="ak-uf" accept=".json,application/json"><p id="ak-us"></p><div class="row" style="margin-top:16px"><button id="ak-zat" class="pri">Zatvori</button></div></div>';
+    m.innerHTML = '<div class="in"><h3>Korisnici</h3><div id="ak-kl">Učitavam…</div><h3 style="margin-top:22px">Obavijesti</h3><p class="mut">Podsjetnik za odjavu stiže u 20:00 svakome tko se taj dan nije odjavio.</p><button id="ak-test">Pošalji meni probnu obavijest</button> <span id="ak-ts" class="mut"></span><h3 style="margin-top:22px">Uvoz iz stare aplikacije</h3><p class="mut">Odaberi datoteku <b>AK_izvoz_….json</b> koju si spremio iz stare aplikacije (gumb „Izvezi sve” na kartici Zalihe).</p><input type="file" id="ak-uf" accept=".json,application/json"><p id="ak-us"></p><div class="row" style="margin-top:16px"><button id="ak-zat" class="pri">Zatvori</button></div></div>';
     document.body.appendChild(m);
     m.querySelector('#ak-zat').onclick = () => m.remove();
+    m.querySelector('#ak-test').onclick = async () => { const t = m.querySelector('#ak-ts'); t.textContent = 'Šaljem…'; try { if (Notification.permission !== 'granted') { const p = await Notification.requestPermission(); if (p !== 'granted') { t.textContent = 'Obavijesti nisu dopuštene na ovom uređaju.'; return; } } const r = await window.akProbnaObavijest(); t.textContent = r && r.poslano ? 'Poslano – trebala bi stići za par sekundi.' : 'Nije poslano (nema pretplate).'; } catch (e) { t.textContent = 'Greška: ' + (e.message || e); } };
     m.onclick = e => { if (e.target === m) m.remove(); };
     const lista = async () => {
       const { data } = await sb.from('profili').select('*').order('created_at');
@@ -365,6 +369,36 @@
       try { await uvoz(JSON.parse(await f.text()), t => st.textContent = t); } catch (er) { console.error(er); st.textContent = 'Uvoz nije uspio: ' + (er.message || er); }
     };
   }
+
+  /* ---------------- obavijesti (web push) ---------------- */
+  const b64u = t => { const p = '='.repeat((4 - t.length % 4) % 4); const r = atob((t + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+  const pushPodrzan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  async function pretplati() {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+    const j = sub.toJSON();
+    await sb.from('push_pretplate').upsert({ endpoint: j.endpoint, sub: j, korisnik: sesija.user.id });
+  }
+  function obavijestiStart() {
+    if (!pushPodrzan()) return;
+    if (Notification.permission === 'granted') { pretplati().catch(() => { }); return; }
+    if (Notification.permission === 'denied') return;
+    try { if (localStorage.getItem('ak_obav_ne') === '1') return; } catch (e) { }
+    const iosBezIkone = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+    if (iosBezIkone) return; // na iPhoneu obavijesti rade tek kad je aplikacija dodana na početni zaslon
+    const d = document.createElement('div');
+    d.id = 'ak-obav';
+    d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:96px;z-index:30;background:#14161a;color:#fff;border-radius:12px;padding:14px;box-shadow:0 10px 30px #0006;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:15px/1.4 Barlow,system-ui,sans-serif';
+    d.innerHTML = '<span style="flex:1 1 200px">🔔 Uključi obavijesti da te aplikacija podsjeti na odjavu i nove poslove.</span><button id="ak-obav-da" style="min-height:44px;padding:0 16px;border:0;border-radius:8px;background:#e8541e;color:#fff;font-weight:600">Uključi</button><button id="ak-obav-ne" style="min-height:44px;padding:0 12px;border:0;border-radius:8px;background:#333;color:#fff">Ne sad</button>';
+    document.body.appendChild(d);
+    d.querySelector('#ak-obav-ne').onclick = () => { try { localStorage.setItem('ak_obav_ne', '1'); } catch (e) { } d.remove(); };
+    d.querySelector('#ak-obav-da').onclick = async () => {
+      try { const p = await Notification.requestPermission(); if (p === 'granted') { await pretplati(); d.remove(); } else d.remove(); }
+      catch (e) { d.querySelector('span').textContent = 'Obavijesti nisu uspjele: ' + (e.message || e); }
+    };
+  }
+  window.akProbnaObavijest = async () => { await pretplati(); const { data, error } = await sb.functions.invoke('podsjetnik', { body: { test: true } }); if (error) throw error; return data; };
 
   /* ---------------- uvoz ---------------- */
   async function uvoz(j, st) {
