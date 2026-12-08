@@ -87,6 +87,7 @@
     if (!data.session) ekranPrijave();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   /* ---------------- baza (Firestore-sličan API nad tablicom dokumenti) ---------------- */
   const CACHE = new Map();   // kol -> Map(id -> data)
