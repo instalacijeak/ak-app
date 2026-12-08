@@ -1092,7 +1092,7 @@ async function imena(){if(!user)return;const els=[...document.querySelectorAll('
 const potpis=u=>`<span data-u="${esc(u||'')}" data-pre="">${esc(IMENA.get(u)||'')}</span>`;
 
 /* ---------- satnica i računi ---------- */
-let RADNICI=[],SAT=[],RAC=[],PLACE=new Map();
+let RADNICI=[],SAT=[],RAC=[],PLACE=new Map(),AVANSI=[];
 const stopa=r=>{const p=PLACE.get(r.id)||{};return {satnica:p.satnica??r.satnica,dnevnica:p.dnevnica??r.dnevnica}};
 const pad2=n=>String(n).padStart(2,'0');
 const danKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
@@ -1112,6 +1112,9 @@ function obracun(rid,mj){
  for(const[k,l]of [...dani].sort()){let open=null;const par=[];for(const e of l){if(e.tip==='in'){if(open)par.push({i:open,o:null});open=e}else if(e.tip==='out'){par.push({i:open,o:e});open=null}}if(open)par.push({i:open,o:null});
   let ms=0;for(const p of par)if(p.i&&p.o)ms+=p.o.ts-p.i.ts;ukMs+=ms;red.push({k,par,ms})}
  return {red,sati:Math.round(ukMs/36e5*100)/100,dana:red.length}}
+function dnevDan(r,k){const sp=PLACE.get(r.id)||{};const dd=sp.dnevnicaDan||{};return dd[k]!=null?+dd[k]:+(sp.dnevnica||0)}
+function daniRada(rid){const mj=new Set(SAT.filter(e=>e.radnik===rid).map(e=>mjKey(e.ts)));const out=[];for(const m of mj)for(const d of obracun(rid,m).red)if(d.ms>0)out.push(d.k);return out}
+function pretplata(r){const skinuto=daniRada(r.id).reduce((s,k)=>s+dnevDan(r,k),0);const uplaceno=AVANSI.filter(a=>a.radnik===r.id).reduce((s,a)=>s+(+a.iznos||0),0);return{uplaceno,skinuto,stanje:Math.round((uplaceno-skinuto)*100)/100}}
 const satiTxt=h=>{const m=Math.round(h*60);return Math.floor(m/60)+' h '+pad2(m%60)+' min'};
 function rSatnica(){const el=$('v-satnica');if(!st.sm)st.sm=mjKey(Date.now());const ja=mojRadnik();
  const vidljivi=isAdmin?RADNICI:RADNICI.filter(r=>ja&&r.id===ja.id);
@@ -1129,11 +1132,14 @@ function rSatnica(){const el=$('v-satnica');if(!st.sm)st.sm=mjKey(Date.now());co
  h+=`</div>`;
  h+=`<div class="card"><div class="row" style="align-items:center;margin-bottom:8px"><h3 class="sp" style="margin:0">Obračun – ${esc(mjTxt(st.sm))}</h3><input type="month" id="st-m" value="${esc(st.sm)}" style="flex:0 0 170px"></div>`;
  if(!vidljivi.length)h+=`<p class="mut">Odaberi gore tko si da vidiš svoje sate.</p>`;
- for(const r of vidljivi){const o=obracun(r.id,st.sm);const dan=r.tip==='dan';const sp=stopa(r);const iznos=dan?o.dana*(+sp.dnevnica||0):o.sati*(+sp.satnica||0);
+ for(const r of vidljivi){const o=obracun(r.id,st.sm);const dan=r.tip==='dan';const sp=stopa(r);const danaR=o.red.filter(d=>d.ms>0);const iznos=dan?danaR.reduce((s,d)=>s+dnevDan(r,d.k),0):o.sati*(+sp.satnica||0);
   h+=`<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><div class="row" style="align-items:baseline"><b class="sp" style="font-size:18px">${esc(r.ime)}</b>
-   <span>${isAdmin?(dan?`${o.dana} dana × ${eur(sp.dnevnica)} = <b>${eur(iznos)}</b>`:`${satiTxt(o.sati)} × ${eur(sp.satnica)}/h = <b>${eur(iznos)}</b>`):(dan?`<b>${o.dana} dana</b>`:`<b>${satiTxt(o.sati)}</b>`)}</span></div>`;
+   <span>${isAdmin?(dan?`${danaR.length} dana = <b>${eur(iznos)}</b>`:`${satiTxt(o.sati)} × ${eur(sp.satnica)}/h = <b>${eur(iznos)}</b>`):(dan?`<b>${o.dana} dana</b>`:`<b>${satiTxt(o.sati)}</b>`)}</span></div>`;
   if(isAdmin)h+=`<div class="row" style="margin:6px 0;gap:6px;align-items:center"><span class="mut">${dan?'Dnevnica €':'Satnica €/h'}</span><input data-rate="${esc(r.id)}" value="${esc(String(dan?sp.dnevnica??'':sp.satnica??''))}" inputmode="decimal" style="flex:0 0 90px"><button class="sm" data-man="${esc(r.id)}">+ Ručni unos</button></div>`;
-  h+=o.red.length?`<div class="scroll"><table class="sat-t"><thead><tr><th>Dan</th><th>Prijava</th><th>Odjava</th><th class="n">Sati</th></tr></thead><tbody>${o.red.map(d=>d.par.map((p,i)=>`<tr><td>${i?'':esc(danTxt(d.k))}</td><td>${p.i?`${sat(p.i.ts)} ${lokLink(p.i)}${p.i.rucno?' <span class="tag">ručno</span>':p.i.naknadno?' <span class="tag" title="Upisano naknadno">naknadno</span>':''}${isAdmin?` <button class="sm del" data-sdel="${esc(p.i.id)}">×</button>`:''}`:'<span class="mut">—</span>'}</td><td>${p.o?`${sat(p.o.ts)} ${lokLink(p.o)}${p.o.rucno?' <span class="tag">ručno</span>':p.o.naknadno?' <span class="tag" title="Upisano naknadno">naknadno</span>':''}${isAdmin?` <button class="sm del" data-sdel="${esc(p.o.id)}">×</button>`:''}`:'<span class="tag cu">bez odjave</span>'}</td><td class="n">${p.i&&p.o?satiTxt((p.o.ts-p.i.ts)/36e5):''}</td></tr>`).join('')).join('')}</tbody></table></div>`:`<p class="mut">Nema prijava ovaj mjesec.</p>`;
+  if(isAdmin&&dan){const pp=pretplata(r);const av=AVANSI.filter(a=>a.radnik===r.id).sort((a,b)=>b.ts-a.ts);
+   h+=`<div style="background:var(--soft,#8881);border-radius:10px;padding:10px 12px;margin:8px 0"><div class="row" style="align-items:center"><span class="sp">Pretplata: ${pp.stanje>=0?`kod njega još <b>${eur(pp.stanje)}</b>`:`duguješ mu <b>${eur(-pp.stanje)}</b>`}<br><span class="mut" style="font-size:13px">ukupno dao ${eur(pp.uplaceno)} · odrađeno ${eur(pp.skinuto)}</span></span><button class="sm pri" data-av="${esc(r.id)}">+ Dao sam novac</button></div>
+   ${av.slice(0,6).map(a=>`<div class="row" style="font-size:14px;margin-top:4px;align-items:center"><span class="sp">${esc(danTxt(danKey(a.ts)))} · <b>${eur(a.iznos)}</b>${a.opis?' · '+esc(a.opis):''}</span><button class="sm del" data-avdel="${esc(a.id)}">×</button></div>`).join('')}</div>`}
+  h+=o.red.length?`<div class="scroll"><table class="sat-t"><thead><tr><th>Dan</th><th>Prijava</th><th>Odjava</th><th class="n">Sati</th>${isAdmin&&dan?'<th class="n">€</th>':''}</tr></thead><tbody>${o.red.map(d=>d.par.map((p,i)=>`<tr><td>${i?'':esc(danTxt(d.k))}</td><td>${p.i?`${sat(p.i.ts)} ${lokLink(p.i)}${p.i.rucno?' <span class="tag">ručno</span>':p.i.naknadno?' <span class="tag" title="Upisano naknadno">naknadno</span>':''}${isAdmin?` <button class="sm del" data-sdel="${esc(p.i.id)}">×</button>`:''}`:'<span class="mut">—</span>'}</td><td>${p.o?`${sat(p.o.ts)} ${lokLink(p.o)}${p.o.rucno?' <span class="tag">ručno</span>':p.o.naknadno?' <span class="tag" title="Upisano naknadno">naknadno</span>':''}${isAdmin?` <button class="sm del" data-sdel="${esc(p.o.id)}">×</button>`:''}`:'<span class="tag cu">bez odjave</span>'}</td><td class="n">${p.i&&p.o?satiTxt((p.o.ts-p.i.ts)/36e5):''}</td>${isAdmin&&dan?`<td class="n">${i||!d.ms?'':`<button class="sm" data-dd="${esc(r.id)}|${esc(d.k)}" title="Promijeni iznos za taj dan">${eur(dnevDan(r,d.k))}</button>`}</td>`:''}</tr>`).join('')).join('')}</tbody></table></div>`:`<p class="mut">Nema prijava ovaj mjesec.</p>`;
   h+=`</div>`}
  h+=`</div>`;
  el.innerHTML=h;
@@ -1171,6 +1177,14 @@ function rSatnica(){const el=$('v-satnica');if(!st.sm)st.sm=mjKey(Date.now());co
   if(b.dataset.vok){const v=VEZ.find(x=>x.id===b.dataset.vok);if(!v)return;b.disabled=true;try{for(const r of RADNICI.filter(x=>x.uid===v.id&&x.id!==v.radnik))await db.doc('radnici/'+r.id).update({uid:''});await db.doc('radnici/'+v.radnik).update({uid:v.id});await db.doc('vezanja/'+v.id).delete();toast('Potvrđeno')}catch(er){greska(er)}return}
   if(b.dataset.vno){b.disabled=true;try{await db.doc('vezanja/'+b.dataset.vno).delete();toast('Odbijeno')}catch(er){greska(er)}return}
   if(b.dataset.vodv){if(!b.dataset.c){b.dataset.c=1;b.textContent='Sigurno?';return}b.disabled=true;try{await db.doc('radnici/'+b.dataset.vodv).update({uid:''});toast('Odvezano')}catch(er){greska(er)}return}
+  if(b.dataset.av){const r=RADNICI.find(x=>x.id===b.dataset.av);if(!r)return;
+   otvori(`<h3>Dao sam novac – ${esc(r.ime)}</h3><div class="row"><div class="sp"><label for="av-i">Iznos €</label><input id="av-i" inputmode="decimal" autofocus></div><div class="sp"><label for="av-d">Datum</label><input type="date" id="av-d" value="${danKey(Date.now())}"></div></div><label for="av-o" style="margin-top:8px">Napomena (nije obavezno)</label><input id="av-o" placeholder="npr. unaprijed za tjedan"><div class="row" style="margin-top:14px"><button class="pri sp" id="av-ok">Spremi</button><button id="av-x">Odustani</button></div>`,()=>{
+    $('av-x').onclick=zatvori;$('av-ok').onclick=async()=>{const v=num($('av-i').value);if(isNaN(v)||!v){toast('Upiši iznos');return}const t=new Date(($('av-d').value||danKey(Date.now()))+'T12:00').getTime();try{await db.collection('avansi').add({radnik:r.id,iznos:v,ts:t,opis:$('av-o').value.trim().slice(0,200)});zatvori();toast('Upisano')}catch(er){greska(er)}}});return}
+  if(b.dataset.avdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Obriši?';return}b.disabled=true;try{await db.doc('avansi/'+b.dataset.avdel).delete();toast('Obrisano')}catch(er){greska(er)}return}
+  if(b.dataset.dd){const[rid,k]=b.dataset.dd.split('|');const r=RADNICI.find(x=>x.id===rid);if(!r)return;
+   otvori(`<h3>${esc(r.ime)} – ${esc(danTxt(k))}</h3><p class="mut">Koliko ide za taj dan? Inače je ${eur((PLACE.get(rid)||{}).dnevnica||0)}.</p><label for="dd-i">Iznos €</label><input id="dd-i" inputmode="decimal" value="${dnevDan(r,k)}" autofocus><div class="row" style="margin-top:14px"><button class="pri sp" id="dd-ok">Spremi</button><button id="dd-std">Vrati na uobičajeno</button><button id="dd-x">Odustani</button></div>`,()=>{
+    const spremi=async v=>{const cur=PLACE.get(rid)||{};const dd={...(cur.dnevnicaDan||{})};if(v==null)delete dd[k];else dd[k]=v;try{await db.doc('place/'+rid).set({...cur,dnevnicaDan:dd});zatvori();toast('Spremljeno')}catch(er){greska(er)}};
+    $('dd-x').onclick=zatvori;$('dd-std').onclick=()=>spremi(null);$('dd-ok').onclick=()=>{const v=num($('dd-i').value);if(isNaN(v)){toast('Upiši iznos');return}spremi(v)}});return}
   if(b.dataset.sdel){if(!b.dataset.c){b.dataset.c=1;b.textContent='Obriši?';return}b.disabled=true;try{await db.doc('satnica/'+b.dataset.sdel).delete();toast('Obrisano')}catch(er){greska(er)}return}
   if(b.dataset.man){const r=RADNICI.find(x=>x.id===b.dataset.man);if(!r)return;const dk=danKey(Date.now());
    otvori(`<h3>Ručni unos – ${esc(r.ime)}</h3><label for="sm-d">Datum</label><input type="date" id="sm-d" value="${dk}"><div class="row" style="margin-top:8px"><div class="sp"><label for="sm-i">Prijava</label><input type="time" id="sm-i" value="07:00"></div><div class="sp"><label for="sm-o">Odjava</label><input type="time" id="sm-o" value="15:00"></div></div><div class="row" style="margin-top:14px"><button class="pri sp" id="sm-ok">Spremi</button><button id="sm-x">Odustani</button></div>`,()=>{
@@ -1385,7 +1399,8 @@ const omotDB=r=>({doc:p=>omotDoc(p),collection:n=>omotCol(n)});
  db.collection('kretanja').onSnapshot(s=>{MR=s.docs.map(d=>({id:d.id,...d.data()}));spojM();done('m',s);if(!s.metadata.fromCache)gotM=true;if(gotK&&gotM)preseli();sched()},err);
  if(isAdmin){db.collection('pkupci').onSnapshot(s=>{KP=s.docs.map(d=>({id:d.id,...d.data()}));spojK();sched()},()=>{});
   db.collection('pkretanja').onSnapshot(s=>{MP=s.docs.map(d=>({id:d.id,...d.data()}));spojM();sched()},()=>{});
-  db.collection('place').onSnapshot(s=>{PLACE=new Map(s.docs.map(d=>[d.id,d.data()]));sched()},()=>{})}
+  db.collection('place').onSnapshot(s=>{PLACE=new Map(s.docs.map(d=>[d.id,d.data()]));sched()},()=>{});
+  db.collection('avansi').onSnapshot(s=>{AVANSI=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{})}
  db.collection('radnici').onSnapshot(s=>{RADNICI=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.red||0)-(b.red||0));sched()},()=>{});
  db.collection('satnica').onSnapshot(s=>{SAT=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
  db.collection('vezanja').onSnapshot(s=>{VEZ=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
