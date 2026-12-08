@@ -79,6 +79,8 @@
         if (!profil || !profil.aktivan) { ekranCekanja(); return; }
         pokrenuto = true;
         window.AK_ULOGA = profil.uloga;
+        const ping = () => { if (!document.hidden) sb.rpc('ping').then(() => {}, () => {}); };
+        ping(); setInterval(ping, 120000); document.addEventListener('visibilitychange', ping);
         const el = document.getElementById('ak-login'); if (el) el.remove();
         dodajGumbe();
         gotovo();
@@ -336,6 +338,14 @@
     w.querySelector('#ak-odjava').onclick = () => sb.auth.signOut();
     const k = w.querySelector('#ak-kor'); if (k) k.onclick = postavke;
   }
+  function zadnje(t) {
+    if (!t) return 'još nije otvarao aplikaciju';
+    const d = new Date(t), min = Math.round((Date.now() - d) / 60000);
+    if (min < 3) return '🟢 sada u aplikaciji';
+    if (min < 60) return 'aktivan prije ' + min + ' min';
+    const dan = d.toLocaleDateString('hr-HR', { day: 'numeric', month: 'numeric' }), sat = d.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+    return 'zadnje aktivan ' + (new Date().toDateString() === d.toDateString() ? 'danas' : dan) + ' u ' + sat;
+  }
   async function postavke() {
     const m = document.createElement('div'); m.className = 'ak-modal';
     m.innerHTML = '<div class="in"><h3>Korisnici</h3><div id="ak-kl">Učitavam…</div><h3 style="margin-top:22px">Uvoz iz stare aplikacije</h3><p class="mut">Odaberi datoteku <b>AK_izvoz_….json</b> koju si spremio iz stare aplikacije (gumb „Izvezi sve” na kartici Zalihe).</p><input type="file" id="ak-uf" accept=".json,application/json"><p id="ak-us"></p><div class="row" style="margin-top:16px"><button id="ak-zat" class="pri">Zatvori</button></div></div>';
@@ -345,7 +355,7 @@
     const lista = async () => {
       const { data } = await sb.from('profili').select('*').order('created_at');
       const el = m.querySelector('#ak-kl');
-      el.innerHTML = (data || []).map(p => `<div class="r"><div><b>${esc(p.ime)}</b><br><span class="mut">${p.uloga === 'vlasnik' ? 'vlasnik' : p.uloga === 'satnica' ? 'samo satnica' : 'radnik'} · ${p.aktivan ? 'odobren' : 'čeka odobrenje'}</span></div>${p.uloga === 'vlasnik' ? '' : `<span style="display:flex;gap:6px;flex-wrap:wrap"><select data-u="${esc(p.id)}" aria-label="Uloga"><option value="radnik" ${p.uloga === 'radnik' ? 'selected' : ''}>Radnik</option><option value="satnica" ${p.uloga === 'satnica' ? 'selected' : ''}>Samo satnica</option></select><button data-id="${esc(p.id)}" data-a="${p.aktivan ? 0 : 1}">${p.aktivan ? 'Zabrani pristup' : 'Odobri'}</button></span>`}</div>`).join('') + '<p class="mut" style="margin-top:10px">Novog radnika dodaješ u Supabaseu: Authentication → Users → Add user (e-mail <b>ime@' + CFG.domena + '</b>, lozinka po želji, uključi Auto Confirm). Zatim ga ovdje odobri.</p>';
+      el.innerHTML = (data || []).map(p => `<div class="r"><div><b>${esc(p.ime)}</b><br><span class="mut">${p.uloga === 'vlasnik' ? 'vlasnik' : p.uloga === 'satnica' ? 'samo satnica' : 'radnik'} · ${p.aktivan ? 'odobren' : 'čeka odobrenje'}</span><br><span class="mut">${zadnje(p.zadnje_aktivan)}</span></div>${p.uloga === 'vlasnik' ? '' : `<span style="display:flex;gap:6px;flex-wrap:wrap"><select data-u="${esc(p.id)}" aria-label="Uloga"><option value="radnik" ${p.uloga === 'radnik' ? 'selected' : ''}>Radnik</option><option value="satnica" ${p.uloga === 'satnica' ? 'selected' : ''}>Samo satnica</option></select><button data-id="${esc(p.id)}" data-a="${p.aktivan ? 0 : 1}">${p.aktivan ? 'Zabrani pristup' : 'Odobri'}</button></span>`}</div>`).join('') + '<p class="mut" style="margin-top:10px">Novog radnika dodaješ u Supabaseu: Authentication → Users → Add user (e-mail <b>ime@' + CFG.domena + '</b>, lozinka po želji, uključi Auto Confirm). Zatim ga ovdje odobri.</p>';
       el.querySelectorAll('select[data-u]').forEach(x => x.onchange = async () => { await sb.from('profili').update({ uloga: x.value }).eq('id', x.dataset.u); lista(); });
       el.querySelectorAll('button[data-id]').forEach(b => b.onclick = async () => { b.disabled = true; await sb.from('profili').update({ aktivan: b.dataset.a === '1' }).eq('id', b.dataset.id); lista(); });
     };
