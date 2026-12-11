@@ -50,8 +50,8 @@ body.mod-ponude nav a.zz{display:none}
 body:not(.mod-ponude) nav a.pp{display:none}
 body.mod-ponude .radim{display:none}
 body.mod-x nav,body.mod-x .radim{display:none}
-body.radnik #m-pon,body.radnik #m-voz{display:none}
-body.samo-sat #m-zal,body.samo-sat #m-pon,body.samo-sat #m-rac,body.samo-sat #m-ras,body.samo-sat #m-voz,body.samo-sat .radim,body.samo-sat nav,body.samo-sat #fab{display:none!important}
+body.radnik #m-pon,body.radnik #m-voz,body.radnik #m-nar{display:none}
+body.samo-sat #m-zal,body.samo-sat #m-pon,body.samo-sat #m-rac,body.samo-sat #m-ras,body.samo-sat #m-voz,body.samo-sat #m-nar,body.samo-sat .radim,body.samo-sat nav,body.samo-sat #fab{display:none!important}
 .modsw{flex-wrap:wrap}
 .clk{display:grid;gap:10px}.clk button.big{font-size:20px;min-height:64px;border-radius:14px}
 .sat-t td,.sat-t th{white-space:nowrap}.rc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
@@ -170,7 +170,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </head>
 <body>
 <header><div class="wrap"><div><h1>AK Instalacije <span id="h-mod">· zalihe</span></h1>
-<div class="modsw" role="group" aria-label="Način rada"><button id="m-zal" class="on">Zalihe</button><button id="m-pon">Ponude</button><button id="m-rac">Računi</button><button id="m-sat">Satnica</button><button id="m-ras">Raspored</button><button id="m-voz">Vozila</button></div>
+<div class="modsw" role="group" aria-label="Način rada"><button id="m-zal" class="on">Zalihe</button><button id="m-pon">Ponude</button><button id="m-rac">Računi</button><button id="m-sat">Satnica</button><button id="m-ras">Raspored</button><button id="m-voz">Vozila</button><button id="m-nar">Naručiti<span id="nar-n" class="tag cu" style="margin-left:5px;display:none"></span></button></div>
 <div class="radim"><select id="lok" aria-label="Lokacija"><option value="crafter">Crafter</option><option value="caddy">Caddy</option><option value="skl">Skladište</option></select></div></div>
 <div id="sync">Spajanje…</div></div></header>
 <nav><div class="wrap"><a href="#dok" data-v="dok" id="n-dok">Novi dokument</a><a href="#kupci" data-v="kupci" id="n-kup">Kupci</a><a href="#kalendar" data-v="kalendar">Kalendar</a><a class="pp" href="#cekaju" data-v="cekaju">Čekaju ponudu<span id="cek-n" class="tag cu" style="margin-left:6px;display:none"></span></a><a href="#katalog" data-v="katalog">Katalog</a><a class="zz" href="#fali" data-v="fali">Fali<span id="fali-n" class="tag cu" style="margin-left:6px;display:none"></span></a><a class="zz" href="#roba" data-v="roba">+ Nova roba</a><a class="zz" href="#premjesti" data-v="premjesti">⇄ Premještanje</a><a class="zz" href="#inventura" data-v="inventura">Inventura</a><a class="zz" href="#stanje" data-v="stanje">Stanje</a><a class="zz" href="#povijest" data-v="povijest">Povijest</a></div></nav>
@@ -187,7 +187,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <section id="v-racuni" class="hide"></section>
 <section id="v-satnica" class="hide"></section>
 <section id="v-raspored" class="hide"></section>
-<section id="v-vozila" class="hide"></section>
+<section id="v-vozila" class="hide"></section><section id="v-narudzbe" class="hide"></section>
 </main>
 <div id="bd" class="hide"></div>
 <div id="sheet" class="hide" role="dialog" aria-modal="true"><div class="in" id="sh"></div></div>
@@ -1367,11 +1367,48 @@ function rVozila(){const el=$('v-vozila');const l=VOZ.slice().sort((a,b)=>(a.red
      try{await db.collection('servis').add(d);if(Object.keys(up).length)await db.doc('vozila/'+v.id).update(up);zatvori();toast('Zapis spremljen')}catch(er){greska(er)}}})}};
 }
 
+/* naručiti za kupce */
+let NAR=[];
+function narBadge(){const n=NAR.filter(x=>(x.status||'treba')==='treba').length,b=$('nar-n');if(b){b.textContent=n;b.style.display=n?'':'none'}}
+function rNarudzbe(){const el=$('v-narudzbe');narBadge();
+ const kupciNazivi=[...new Set([...K.values()].filter(k=>!k.obrisan).map(k=>(k.naziv||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
+ const grupe=st2=>{const l=NAR.filter(x=>(x.status||'treba')===st2).sort((a,b)=>(a.kupac||'').localeCompare(b.kupac||'','hr')||a.ts-b.ts);const m=new Map();for(const x of l){const k=x.kupac||'—';if(!m.has(k))m.set(k,[]);m.get(k).push(x)}return m};
+ const red=x=>`<tr><td><b>${esc(x.sto)}</b>${x.kol?` <span class="mut">× ${esc(x.kol)}</span>`:''}${x.napomena?`<div class="mut">${esc(x.napomena)}</div>`:''}<div class="mut" style="font-size:12px">upisano ${dFmt(danKey(x.ts))}${x.narucenoTs?` · naručeno ${dFmt(danKey(x.narucenoTs))}${x.dobavljac?' ('+esc(x.dobavljac)+')':''}`:''}${x.stigloTs?` · stiglo ${dFmt(danKey(x.stigloTs))}`:''}</div></td>
+  <td style="white-space:nowrap;text-align:right">${(x.status||'treba')==='treba'?`<button class="sm pri" data-nn="${esc(x.id)}">Naručeno</button>`:''}${x.status==='naruceno'?`<button class="sm pri" data-ns="${esc(x.id)}">Stiglo</button> <button class="sm" data-nv="${esc(x.id)}" title="Vrati na 'treba naručiti'">↶</button>`:''}${x.status==='stiglo'?`<button class="sm" data-nv2="${esc(x.id)}" title="Vrati na 'naručeno'">↶</button>`:''} <button class="sm" data-nu="${esc(x.id)}">Uredi</button> <button class="sm del" data-nd="${esc(x.id)}">×</button></td></tr>`;
+ const blok=(nas,st2,prazno)=>{const m=grupe(st2);let h=`<div class="card"><h3 style="margin:0 0 6px">${nas} <span class="mut">(${[...m.values()].reduce((a,b)=>a+b.length,0)})</span></h3>`;if(!m.size)return h+`<p class="mut">${prazno}</p></div>`;for(const[k,l]of m)h+=`<div style="margin-top:10px"><div class="row" style="align-items:center"><b class="sp">${esc(k)}</b><button class="sm" data-nk="${esc(k)}">+ još za ovog kupca</button></div><table style="margin-top:4px"><tbody>${l.map(red).join('')}</tbody></table></div>`;return h+'</div>'};
+ const stiglo=NAR.filter(x=>x.status==='stiglo');
+ el.innerHTML=`<div class="card"><div class="row" style="align-items:center"><h2 class="sp" style="margin:0">Naručiti za kupce</h2><button class="sm pri" id="nar-add">+ Dodaj</button></div><p class="mut" style="margin:6px 0 0">Što još treba naručiti za kupce. Kad naručiš stisni <b>Naručeno</b>, kad roba dođe <b>Stiglo</b>.</p></div>`
+  +blok('Treba naručiti','treba','Ništa ne čeka narudžbu.')+blok('Naručeno – čeka dolazak','naruceno','Ništa nije na putu.')
+  +(stiglo.length?`<details class="card"><summary><b>Stiglo</b> <span class="mut">(${stiglo.length})</span></summary>${(()=>{const m=grupe('stiglo');let h='';for(const[k,l]of m)h+=`<div style="margin-top:10px"><b>${esc(k)}</b><table style="margin-top:4px"><tbody>${l.map(red).join('')}</tbody></table></div>`;return h})()}<div style="margin-top:10px"><button class="sm del" id="nar-ocisti">Obriši sve što je stiglo</button></div></details>`:'')
+  +`<datalist id="nar-kupci">${kupciNazivi.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+ const forma=(x,kupac)=>{x=x||{};otvori(`<h3>${x.id?'Uredi':'Treba naručiti'}</h3><label for="nf-k">Kupac</label><input id="nf-k" list="nar-kupci" value="${esc(x.kupac||kupac||'')}" placeholder="npr. Luka Banić">
+  <label for="nf-s" style="margin-top:8px">Što treba</label><input id="nf-s" value="${esc(x.sto||'')}" placeholder="npr. termostatska glava HERZ M30">
+  <div class="row" style="margin-top:8px"><div style="flex:0 1 120px"><label for="nf-q">Količina</label><input id="nf-q" value="${esc(x.kol||'')}" placeholder="npr. 2 kom"></div><div class="sp"><label for="nf-d">Dobavljač (nije obavezno)</label><input id="nf-d" value="${esc(x.dobavljac||'')}" placeholder="Termometal"></div></div>
+  <label for="nf-n" style="margin-top:8px">Napomena</label><input id="nf-n" value="${esc(x.napomena||'')}">
+  <div class="row" style="margin-top:14px"><button class="pri sp" id="nf-ok">Spremi</button>${x.id?'':'<button id="nf-jos">Spremi i dodaj još</button>'}<button id="nf-x">Odustani</button></div>`,()=>{
+   $('nf-x').onclick=zatvori;setTimeout(()=>$(x.kupac||kupac?'nf-s':'nf-k').focus(),50);
+   const spremi=async jos=>{const d={kupac:$('nf-k').value.trim().slice(0,120),sto:$('nf-s').value.trim().slice(0,300),kol:$('nf-q').value.trim().slice(0,40),dobavljac:$('nf-d').value.trim().slice(0,80),napomena:$('nf-n').value.trim().slice(0,300)};
+    if(!d.sto){$('nf-s').focus();return}
+    try{if(x.id)await db.doc('narudzbe/'+x.id).update(d);else await db.collection('narudzbe').add({...d,status:'treba',ts:Date.now(),uid:uid||''});toast('Spremljeno');if(jos)forma(null,d.kupac);else zatvori()}catch(e){greska(e)}};
+   $('nf-ok').onclick=()=>spremi(false);if($('nf-jos'))$('nf-jos').onclick=()=>spremi(true)})};
+ $('nar-add').onclick=()=>forma();
+ if($('nar-ocisti'))$('nar-ocisti').onclick=async e=>{const b=e.target;if(!b.dataset.c){b.dataset.c=1;b.textContent='Sigurno obrisati sve stiglo?';return}b.disabled=true;try{for(const x of NAR.filter(x=>x.status==='stiglo'))await db.doc('narudzbe/'+x.id).delete();toast('Obrisano')}catch(er){greska(er)}};
+ el.onclick=async e=>{const b=e.target.closest('button');if(!b||b.id)return;const d=b.dataset,f=id=>NAR.find(x=>x.id===id);
+  try{if(d.nk!=null)return forma(null,d.nk==='—'?'':d.nk);
+   if(d.nu){const x=f(d.nu);if(x)forma(x);return}
+   if(d.nn){b.disabled=true;await db.doc('narudzbe/'+d.nn).update({status:'naruceno',narucenoTs:Date.now()});toast('Označeno: naručeno');return}
+   if(d.ns){b.disabled=true;await db.doc('narudzbe/'+d.ns).update({status:'stiglo',stigloTs:Date.now()});toast('Označeno: stiglo');return}
+   if(d.nv){b.disabled=true;await db.doc('narudzbe/'+d.nv).update({status:'treba',narucenoTs:null});return}
+   if(d.nv2){b.disabled=true;await db.doc('narudzbe/'+d.nv2).update({status:'naruceno',stigloTs:null});return}
+   if(d.nd){if(!b.dataset.c){b.dataset.c=1;b.textContent='Obriši?';return}b.disabled=true;await db.doc('narudzbe/'+d.nd).delete();toast('Obrisano');return}
+  }catch(er){greska(er);b.disabled=false}};
+}
+
 /* ---------- navigacija ---------- */
 function cur(){const v=(location.hash||'#dok').slice(1);return ['dok','kupci','cekaju','kalendar','katalog','fali','roba','premjesti','inventura','stanje','povijest'].includes(v)?v:'dok'}
-function primijeniMod(){document.body.classList.toggle('radnik',!isAdmin);if(!isAdmin&&['ponude','vozila'].includes(st.mod)){st.mod='zalihe';ls.set('ak_mod','zalihe')}const p=st.mod==='ponude',x=['racuni','satnica','raspored','vozila'].includes(st.mod);document.body.classList.toggle('mod-ponude',p);document.body.classList.toggle('mod-x',x);$('m-pon').classList.toggle('on',p);$('m-zal').classList.toggle('on',st.mod==='zalihe');$('m-rac').classList.toggle('on',st.mod==='racuni');$('m-sat').classList.toggle('on',st.mod==='satnica');$('m-ras').classList.toggle('on',st.mod==='raspored');$('m-voz').classList.toggle('on',st.mod==='vozila');$('h-mod').textContent='· '+({ponude:'ponude',racuni:'računi',satnica:'satnica',raspored:'raspored',vozila:'vozila'}[st.mod]||'zalihe');$('n-dok').textContent=p?'Nova ponuda':'Novi dokument';$('n-kup').textContent=p?'Ponude po kupcima':'Kupci'}
-function postaviMod(m){if(!isAdmin&&['ponude','vozila'].includes(m))return;if(window.AK_ULOGA==='satnica'&&m!=='satnica')return;if(st.mod===m)return;st.mod=m;ls.set('ak_mod',m);st.kupac=null;st.kgr=null;st.add=null;if(['racuni','satnica','raspored','vozila'].includes(m)){rAll();scrollTo(0,0);return}if(m==='ponude'&&!['dok','kupci','cekaju','kalendar','katalog'].includes(cur()))location.hash='#dok';else if(m==='zalihe'&&cur()==='cekaju')location.hash='#dok';else rAll();scrollTo(0,0)}
-function rAll(){spoji();racunaj();primijeniMod();if(['racuni','satnica','raspored','vozila'].includes(st.mod)){for(const sc of document.querySelectorAll('main>section'))sc.classList.toggle('hide',sc.id!=='v-'+st.mod);setTimeout(imena,0);if(st.mod==='racuni')rRacuni();else if(st.mod==='raspored')rRaspored();else if(st.mod==='vozila')rVozila();else rSatnica();return}const v=cur();
+function primijeniMod(){document.body.classList.toggle('radnik',!isAdmin);if(!isAdmin&&['ponude','vozila','narudzbe'].includes(st.mod)){st.mod='zalihe';ls.set('ak_mod','zalihe')}const p=st.mod==='ponude',x=['racuni','satnica','raspored','vozila','narudzbe'].includes(st.mod);document.body.classList.toggle('mod-ponude',p);document.body.classList.toggle('mod-x',x);$('m-pon').classList.toggle('on',p);$('m-zal').classList.toggle('on',st.mod==='zalihe');$('m-rac').classList.toggle('on',st.mod==='racuni');$('m-sat').classList.toggle('on',st.mod==='satnica');$('m-ras').classList.toggle('on',st.mod==='raspored');$('m-voz').classList.toggle('on',st.mod==='vozila');$('m-nar').classList.toggle('on',st.mod==='narudzbe');$('h-mod').textContent='· '+({ponude:'ponude',racuni:'računi',satnica:'satnica',raspored:'raspored',vozila:'vozila',narudzbe:'naručiti'}[st.mod]||'zalihe');$('n-dok').textContent=p?'Nova ponuda':'Novi dokument';$('n-kup').textContent=p?'Ponude po kupcima':'Kupci'}
+function postaviMod(m){if(!isAdmin&&['ponude','vozila','narudzbe'].includes(m))return;if(window.AK_ULOGA==='satnica'&&m!=='satnica')return;if(st.mod===m)return;st.mod=m;ls.set('ak_mod',m);st.kupac=null;st.kgr=null;st.add=null;if(['racuni','satnica','raspored','vozila','narudzbe'].includes(m)){rAll();scrollTo(0,0);return}if(m==='ponude'&&!['dok','kupci','cekaju','kalendar','katalog'].includes(cur()))location.hash='#dok';else if(m==='zalihe'&&cur()==='cekaju')location.hash='#dok';else rAll();scrollTo(0,0)}
+function rAll(){spoji();racunaj();primijeniMod();if(['racuni','satnica','raspored','vozila','narudzbe'].includes(st.mod)){for(const sc of document.querySelectorAll('main>section'))sc.classList.toggle('hide',sc.id!=='v-'+st.mod);setTimeout(imena,0);if(st.mod==='racuni')rRacuni();else if(st.mod==='raspored')rRaspored();else if(st.mod==='vozila')rVozila();else if(st.mod==='narudzbe')rNarudzbe();else rSatnica();return}const v=cur();
  for(const a of document.querySelectorAll('nav a'))a.classList.toggle('on',a.dataset.v===v);
  for(const s of document.querySelectorAll('main>section'))s.classList.toggle('hide',s.id!=='v-'+v);
  setTimeout(imena,0);
@@ -1380,11 +1417,11 @@ function rAll(){spoji();racunaj();primijeniMod();if(['racuni','satnica','raspore
 }
 document.querySelector('nav').addEventListener('click',e=>{const a=e.target.closest('a[data-v]');if(a&&a.dataset.v===cur()&&st.kupac&&st.izv===cur()){st.kupac=null;if(cur()==='kupci')st.kgr=null;rAll();scrollTo(0,0)}});
 window.addEventListener('hashchange',()=>{if(cur()!=='katalog'&&st.add){st.kupac=st.add;st.add=null}if(cur()!=='katalog'){st.prim=false;st.prem=false}rAll();scrollTo(0,0)});
-$('m-zal').onclick=()=>postaviMod('zalihe');$('m-pon').onclick=()=>postaviMod('ponude');$('m-rac').onclick=()=>postaviMod('racuni');$('m-sat').onclick=()=>postaviMod('satnica');$('m-ras').onclick=()=>postaviMod('raspored');$('m-voz').onclick=()=>postaviMod('vozila');
+$('m-zal').onclick=()=>postaviMod('zalihe');$('m-pon').onclick=()=>postaviMod('ponude');$('m-rac').onclick=()=>postaviMod('racuni');$('m-sat').onclick=()=>postaviMod('satnica');$('m-ras').onclick=()=>postaviMod('raspored');$('m-voz').onclick=()=>postaviMod('vozila');$('m-nar').onclick=()=>postaviMod('narudzbe');
 $('lok').onchange=e=>{st.lok=e.target.value;ls.set('ak_lok',st.lok);rAll()};
 let rt=0;const sched=()=>{cancelAnimationFrame(rt);rt=requestAnimationFrame(()=>{const lv=document.getElementById('rc-live');if(lv&&lv.style.display===''){setTimeout(sched,1500);return}const f=document.activeElement;const id=f&&f.id;const p=f&&f.selectionStart;
  if(id==='glas'||id==='k-novi'||id==='fa-t'||/^(rc|st)-/.test(id||'')||(f&&f.dataset&&(f.dataset.rate||f.dataset.pin))||(cur()==='inventura'&&[...document.querySelectorAll('#i-list [data-i]')].some(x=>x.value.trim()))||(f&&f.closest&&f.closest('#r-pdfbox'))){spoji();racunaj();return}
- rAll();if(id&&$(id)&&!$('sheet').contains($(id))){$(id).focus();try{$(id).setSelectionRange(p,p)}catch(e){}}})};
+ rAll();narBadge();if(id&&$(id)&&!$('sheet').contains($(id))){$(id).focus();try{$(id).setSelectionRange(p,p)}catch(e){}}})};
 
 /* ---------- pokretanje ---------- */
 rAll();
@@ -1428,7 +1465,8 @@ const omotDB=r=>({doc:p=>omotDoc(p),collection:n=>omotCol(n)});
  let satPrvi=true;db.collection('satnica').onSnapshot(s=>{SAT=s.docs.map(d=>({id:d.id,...d.data()}));sched();if(satPrvi){satPrvi=false;setTimeout(provjeriOdjavu,1500)}},()=>{});
  db.collection('vezanja').onSnapshot(s=>{VEZ=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
  db.collection('racuni').onSnapshot(s=>{RAC=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
-if(isAdmin){ db.collection('vozila').onSnapshot(s=>{VOZ=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
+if(isAdmin){ db.collection('narudzbe').onSnapshot(s=>{NAR=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
+ db.collection('vozila').onSnapshot(s=>{VOZ=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
  db.collection('servis').onSnapshot(s=>{SERV=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{})}
  db.collection('raspored').onSnapshot(s=>{RASP=s.docs.map(d=>({id:d.id,...d.data()}));sched()},()=>{});
  assets=await claude.use('assets');
