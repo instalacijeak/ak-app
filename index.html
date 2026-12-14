@@ -1453,9 +1453,9 @@ function autoDug(k){const s=kupStavke(k.id);const pop=(+k.popust||0)/100;const r
  let dug=(k.matPla?0:mat)+(k.radPla?0:rad);return {dug:Math.round(dug*100)/100,rad,mat}}
 const autoDuznici=()=>[...K.values()].filter(k=>!k.obrisan&&k.zavrseno&&!k.placeno).map(k=>({k,...autoDug(k)})).filter(x=>x.dug>0.004);
 const OKB=(on,t,attrs)=>`<button class="sm" ${attrs} data-on="${on?1:0}" style="${on?'background:#e3f3e8;color:#2d7a46;border-color:#2d7a46;font-weight:600':''}">${on?'✓ ':''}${t}</button>`;
-function rDuznici(){const el=$('v-duznici');obaBadge();
- const otv=DUZ.filter(x=>duzOst(x)>0.004).sort((a,b)=>duzOst(b)-duzOst(a)),zat=DUZ.filter(x=>duzOst(x)<=0.004).sort((a,b)=>(b.zatvorenoTs||b.ts)-(a.zatvorenoTs||a.ts));
- const AU=autoDuznici().sort((a,b)=>b.dug-a.dug);const uk=otv.reduce((a,x)=>a+duzOst(x),0)+AU.reduce((a,x)=>a+x.dug,0);
+function rDuznici(){const el=$('v-duznici');obaBadge();const dq=norm(st.dzq||'');const okQ=t=>!dq||norm(t).includes(dq);
+ const DZ=DUZ.filter(x=>okQ([x.ime,x.zasto,x.napomena,x.tel].join(' ')));const otv=DZ.filter(x=>duzOst(x)>0.004).sort((a,b)=>duzOst(b)-duzOst(a)),zat=DZ.filter(x=>duzOst(x)<=0.004).sort((a,b)=>(b.zatvorenoTs||b.ts)-(a.zatvorenoTs||a.ts));
+ const AU=autoDuznici().filter(x=>okQ([x.k.naziv,x.k.gradiliste,x.k.adresa,x.k.br].join(' '))).sort((a,b)=>b.dug-a.dug);const uk=otv.reduce((a,x)=>a+duzOst(x),0)+AU.reduce((a,x)=>a+x.dug,0);
  const red=x=>{const o=duzOst(x),pl=duzPl(x);return `<div style="padding:10px 0;border-bottom:1px solid var(--ln,#e5e2dc)"><div class="row" style="align-items:flex-start;gap:8px"><div class="sp"><b>${esc(x.ime||'—')}</b>${x.zasto?`<div>${esc(x.zasto)}</div>`:''}
   <div style="font-size:12px;margin:2px 0">${x.vrsta==='rad'?'<span class="tag">🔧 rad</span>':x.vrsta==='mat'?'<span class="tag">📦 materijal</span>':x.vrsta==='sve'?`<span class="tag">rad ${eur(x.iznosRad)}${(x.uplate||[]).some(u=>u.za==='rad')?' ✓':''}</span> <span class="tag">materijal ${eur(x.iznosMat)}${(x.uplate||[]).some(u=>u.za==='mat')?' ✓':''}</span>`:''}</div>
   ${x.obavijestenTs?`<div style="font-size:12px;color:#2d55b5">📣 obaviješten ${dFmt(danKey(x.obavijestenTs))}${x.obavijestenPuta>1?' ('+x.obavijestenPuta+'×)':''}</div>`:''}
@@ -1465,14 +1465,15 @@ function rDuznici(){const el=$('v-duznici');obaBadge();
   <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end">${o>0.004?`<button class="sm pri" data-dp="${esc(x.id)}">+ Uplata</button>`:''}${x.vrsta==='sve'&&+x.iznosRad>0?OKB((x.uplate||[]).some(u=>u.za==='rad'),'Platio rad',`data-dza="rad" data-did="${esc(x.id)}"`):''}${x.vrsta==='sve'&&+x.iznosMat>0?OKB((x.uplate||[]).some(u=>u.za==='mat'),'Platio materijal',`data-dza="mat" data-did="${esc(x.id)}"`):''}${OKB(!!x.obavijestenTs,'Obaviješten',`data-dob="${esc(x.id)}"`)}${OKB(o<=0.004,'Platio sve',`data-dsve="${esc(x.id)}"`)}<button class="sm" data-du="${esc(x.id)}">Uredi</button><button class="sm del" data-dd="${esc(x.id)}">×</button></div></div>`};
  el.innerHTML=`<div class="card"><div class="row" style="align-items:center"><h2 class="sp" style="margin:0">Dužnici</h2><button class="sm pri" id="duz-add">+ Dodaj</button></div>
   <p class="mut" style="margin:6px 0 0">Tko ti duguje i koliko. Upiši uplate kako stižu. Vidiš samo ti.</p>
-  <div style="margin-top:10px;font-size:15px">Ukupno ti duguju: <b style="font-size:20px;color:#b3261e">${eur(uk)}</b> <span class="mut">(${otv.length+AU.length})</span></div></div>
+  <div style="margin-top:10px;font-size:15px">Ukupno ti duguju: <b style="font-size:20px;color:#b3261e">${eur(uk)}</b> <span class="mut">(${otv.length+AU.length})</span>${dq?' <span class="mut">– prikazano prema pretrazi</span>':''}</div>
+  <input id="dz-q" type="search" placeholder="🔍 Traži dužnika (ime, za što, gradilište)" value="${esc(st.dzq||'')}" style="margin-top:10px" autocomplete="off"></div>
   ${AU.length?`<div class="card"><h3 style="margin:0 0 2px">Iz dokumenata</h3><p class="mut" style="margin:0 0 6px;font-size:13px">Označeno „Radovi završeni”, a nije „Plaćeno sve”. Nestaje kad na dokumentu označiš plaćeno.</p>${AU.map(x=>{const k=x.k;return `<div style="padding:10px 0;border-bottom:1px solid var(--ln,#e5e2dc)"><div class="row" style="align-items:flex-start;gap:8px"><div class="sp"><b>${esc(k.naziv)}</b>${k.gradiliste?` <span class="mut">— ${esc(k.gradiliste)}</span>`:''}
    <div class="mut" style="font-size:12px">${jePon(k)?'Ponuda':'Dokument'}${k.br?' br. '+k.br:''}${k.zavrsenoTs?' · završeno '+dFmt(danKey(k.zavrsenoTs)):''}${k.matPla?' · materijal plaćen':''}${k.radPla?' · rad plaćen':''}</div>${k.duzObavTs?`<div style="font-size:12px;color:#2d55b5">📣 obaviješten ${dFmt(danKey(k.duzObavTs))}${k.duzObavPuta>1?' ('+k.duzObavPuta+'×)':''}</div>`:''}
    ${(k.matPla||k.radPla)?`<div class="mut" style="font-size:12px">materijal ${eur(x.mat)} · rad ${eur(x.rad)}</div>`:''}</div>
    <div style="text-align:right;white-space:nowrap"><div style="font-size:18px;font-weight:700;color:#b3261e">${eur(x.dug)}</div></div></div>
    <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end"><button class="sm" data-aotv="${esc(k.id)}">Otvori dokument</button>${x.mat>0.004?OKB(!!k.matPla,'Platio materijal',`data-apl="matPla" data-akid="${esc(k.id)}"`):''}${x.rad>0.004?OKB(!!k.radPla,'Platio rad',`data-apl="radPla" data-akid="${esc(k.id)}"`):''}${OKB(!!k.duzObavTs,'Obaviješten',`data-aob="${esc(k.id)}"`)}${OKB(false,'Platio sve',`data-apl="placeno" data-akid="${esc(k.id)}"`)}</div></div>`}).join('')}</div>`:''}
-  <div class="card">${AU.length?'<h3 style="margin:0 0 6px">Upisani ručno</h3>':''}${otv.length?otv.map(red).join(''):`<p class="mut">${AU.length?'Nema ručno upisanih dužnika.':'Nitko ti ne duguje.'}</p>`}</div>
-  ${zat.length?`<details class="card"><summary><b>Plaćeno</b> <span class="mut">(${zat.length})</span></summary>${zat.map(red).join('')}</details>`:''}`;
+  <div class="card">${AU.length?'<h3 style="margin:0 0 6px">Upisani ručno</h3>':''}${otv.length?otv.map(red).join(''):`<p class="mut">${dq?'Nema dužnika za tu pretragu.':AU.length?'Nema ručno upisanih dužnika.':'Nitko ti ne duguje.'}</p>`}</div>
+  ${zat.length?`<details class="card" ${dq?'open':''}><summary><b>Plaćeno</b> <span class="mut">(${zat.length})</span></summary>${zat.map(red).join('')}</details>`:''}`;
  const forma=x=>{x=x||{};otvori(`<h3>${x.id?'Uredi dužnika':'Novi dužnik'}</h3>
   <label for="df-i">Tko</label><input id="df-i" list="nar-kupci3" value="${esc(x.ime||'')}" placeholder="ime i prezime / firma">
   <label for="df-z" style="margin-top:8px">Za što</label><input id="df-z" value="${esc(x.zasto||'')}" placeholder="npr. kotlovnica, račun br. 12">
@@ -1499,6 +1500,7 @@ function rDuznici(){const el=$('v-duznici');obaBadge();
    const up=[...(x.uplate||[]),{iznos:Math.round(v*100)/100,datum:$('up-d').value||danKey(Date.now())}];const novo={...x,uplate:up};
    try{await db.doc('duznici/'+x.id).update({uplate:up,...(duzOst(novo)<=0.004?{zatvorenoTs:Date.now()}:{})});toast(duzOst(novo)<=0.004?'Sve plaćeno ✓':'Uplata spremljena');zatvori()}catch(e){greska(e)}}})};
  $('duz-add').onclick=()=>forma();
+ $('dz-q').oninput=e=>{st.dzq=e.target.value;const p=e.target.selectionStart;rDuznici();const q=$('dz-q');q.focus();try{q.setSelectionRange(p,p)}catch(er){}};
  el.onclick=async e=>{const b=e.target.closest('button');if(!b||b.id)return;const d=b.dataset,f=id=>DUZ.find(o=>o.id===id);
   const nedost=(imaRad,imaMat)=>!imaRad?'rad':!imaMat?'mat':null;
   const pitaj=(fali,naslov,onDa,onDodaj,dodajTxt)=>{const t=fali==='rad'?'rad':'materijal';otvori(`<h3>${naslov}</h3><p>Upisan je samo <b>${fali==='rad'?'materijal':'rad'}</b>. Jesi li računao i <b>${t}</b>?</p>
