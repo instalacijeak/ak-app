@@ -56,6 +56,26 @@ Deno.serve(async (req) => {
     return out({ poslano: n });
   }
 
+  // raspored: obavijest radnicima koji su upravo dodani na posao
+  if (body.raspored) {
+    const { data: d } = await admin.from("dokumenti").select("data,updated_at").eq("kol", "raspored").eq("id", String(body.raspored)).maybeSingle();
+    if (!d) return out({ preskoceno: "nema zapisa" });
+    if (Date.now() - new Date(d.updated_at).getTime() > 120000) return out({ preskoceno: "star zapis" });
+    const p = d.data; if (!p.datum || p.datum < zg(Date.now()).dan) return out({ preskoceno: "prošli datum" });
+    const novi: string[] = (Array.isArray(body.novi) ? body.novi : []).map(String).filter((r: string) => (p.radnici || []).includes(r));
+    const rez: any[] = [];
+    for (const rid of novi) {
+      const { data: r } = await admin.from("dokumenti").select("data").eq("kol", "radnici").eq("id", rid).maybeSingle();
+      const uid = r?.data?.uid; if (!uid || uid === body.od) continue;
+      if (!(await jednom(`ras-${body.raspored}-${rid}-${p.datum}`))) continue;
+      const { data: pr } = await admin.from("profili").select("uloga").eq("id", uid).maybeSingle();
+      const gdje = (p.lokacija || "").trim(), sto = (p.opis || "").trim();
+      const n = await posalji(uid, { title: `Novi posao ${danTekst(p.datum)}${p.vrijeme ? " u " + p.vrijeme : ""}`, body: [gdje, sto].filter(Boolean).join(" – ").slice(0, 180) || "Dodan si na posao.", url: URL_APP + (pr?.uloga === "satnica" ? "#satnica" : ""), tag: "ras-" + body.raspored });
+      rez.push({ radnik: rid, poslano: n });
+    }
+    return out({ rez });
+  }
+
   // obavijest vlasniku o prijavi/odjavi radnika (poziva je baza nakon upisa)
   if (body.satnica) {
     const { data: d } = await admin.from("dokumenti").select("data,autor,updated_at").eq("kol", "satnica").eq("id", String(body.satnica)).maybeSingle();
