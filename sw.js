@@ -1,11 +1,11 @@
 // AK Instalacije – service worker: omogućuje instalaciju aplikacije; podaci idu uvijek s mreže
-const V='ak-v16', OSNOVA=['./','index.html','shim.js','mkpdf.js','manifest.json','icon-192.png','icon-512.png','logo.jpg'];
+const V='ak-v17', OSNOVA=['./','index.html','shim.js','mkpdf.js','manifest.json','icon-192.png','icon-512.png','logo.jpg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(OSNOVA)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.origin!==location.origin)return; // baza, prijava i CDN idu izravno
-  e.respondWith(fetch(e.request).then(r=>{const k=r.clone();caches.open(V).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request)));
+  e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{const k=r.clone();caches.open(V).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request)));
 });
 self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){d={body:e.data&&e.data.text()}}
   e.waitUntil(self.registration.showNotification(d.title||'AK Instalacije',{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:d.tag||undefined,renotify:!!d.tag,data:{url:d.url||'./'}}))});
