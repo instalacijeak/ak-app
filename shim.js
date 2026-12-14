@@ -334,12 +334,21 @@
 
   /* ---------------- gumbi u zaglavlju: Korisnici (vlasnik), Odjava ---------------- */
   function dodajGumbe() {
-    const s = document.getElementById('sync'); if (!s || document.getElementById('ak-izbor')) return;
-    const w = document.createElement('span'); w.id = 'ak-izbor';
-    w.innerHTML = (profil.uloga === 'vlasnik' ? '<button class="sm" id="ak-kor" type="button">Postavke</button> ' : '') + `<button class="sm" id="ak-odjava" type="button">Odjava (${esc(profil.ime)})</button>`;
-    s.after(w);
-    w.querySelector('#ak-odjava').onclick = () => sb.auth.signOut();
-    const k = w.querySelector('#ak-kor'); if (k) k.onclick = postavke;
+    const hd = document.querySelector('header'); if (!hd || document.getElementById('ak-gear')) return;
+    if (!document.getElementById('ak-gear-css')) { const st = document.createElement('style'); st.id = 'ak-gear-css';
+      st.textContent = 'header{position:relative}#ak-gear{position:absolute;top:8px;right:10px;width:42px;height:42px;border-radius:50%;border:0;background:transparent;color:inherit;font-size:24px;line-height:42px;padding:0;cursor:pointer;opacity:.75;z-index:30}#ak-gear:hover,#ak-gear[aria-expanded=true]{opacity:1;background:rgba(255,255,255,.12)}#ak-meni{position:absolute;top:54px;right:10px;background:#fff;color:#1d1d1b;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:8px;min-width:230px;z-index:31;display:flex;flex-direction:column;gap:6px}#ak-meni[hidden]{display:none}#ak-meni .ime{font-size:13px;color:#777;padding:4px 8px 2px}#ak-meni button{width:100%;text-align:left}#ak-meni #ak-odjava.potvrdi{background:#b3261e;color:#fff;border-color:#b3261e}header h1{padding-right:46px}';
+      document.head.appendChild(st); }
+    const g = document.createElement('button'); g.id = 'ak-gear'; g.type = 'button'; g.title = 'Postavke i odjava'; g.setAttribute('aria-label', 'Postavke i odjava'); g.setAttribute('aria-expanded', 'false'); g.textContent = '⚙';
+    const m = document.createElement('div'); m.id = 'ak-meni'; m.hidden = true;
+    m.innerHTML = `<div class="ime">Prijavljen: <b>${esc(profil.ime)}</b></div>` + (profil.uloga === 'vlasnik' ? '<button class="sm" id="ak-kor" type="button">Postavke</button>' : '') + '<button class="sm" id="ak-odjava" type="button">Odjava iz aplikacije</button>';
+    hd.appendChild(g); hd.appendChild(m);
+    const zatvori = () => { m.hidden = true; g.setAttribute('aria-expanded', 'false'); const o = m.querySelector('#ak-odjava'); o.classList.remove('potvrdi'); o.textContent = 'Odjava iz aplikacije'; delete o.dataset.c; };
+    g.onclick = e => { e.stopPropagation(); if (m.hidden) { m.hidden = false; g.setAttribute('aria-expanded', 'true'); } else zatvori(); };
+    m.onclick = e => e.stopPropagation();
+    document.addEventListener('click', () => { if (!m.hidden) zatvori(); });
+    const o = m.querySelector('#ak-odjava');
+    o.onclick = () => { if (!o.dataset.c) { o.dataset.c = 1; o.classList.add('potvrdi'); o.textContent = 'Sigurno se odjaviti iz aplikacije?'; return; } sb.auth.signOut(); };
+    const k = m.querySelector('#ak-kor'); if (k) k.onclick = () => { zatvori(); postavke(); };
   }
   function zadnje(t) {
     if (!t) return 'još nije otvarao aplikaciju';
