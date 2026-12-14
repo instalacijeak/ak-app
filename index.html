@@ -1452,6 +1452,7 @@ const jeRad=m=>!m.art&&RAD_RE.test(m.naziv||'');
 function autoDug(k){const s=kupStavke(k.id);const pop=(+k.popust||0)/100;const rad=iznos(s.filter(jeRad))*(1-pop),mat=iznos(s.filter(m=>!jeRad(m)))*(1-pop);
  let dug=(k.matPla?0:mat)+(k.radPla?0:rad);return {dug:Math.round(dug*100)/100,rad,mat}}
 const autoDuznici=()=>[...K.values()].filter(k=>!k.obrisan&&k.zavrseno&&!k.placeno).map(k=>({k,...autoDug(k)})).filter(x=>x.dug>0.004);
+const OKB=(on,t,attrs)=>`<button class="sm" ${attrs} data-on="${on?1:0}" style="${on?'background:#e3f3e8;color:#2d7a46;border-color:#2d7a46;font-weight:600':''}">${on?'✓ ':''}${t}</button>`;
 function rDuznici(){const el=$('v-duznici');obaBadge();
  const otv=DUZ.filter(x=>duzOst(x)>0.004).sort((a,b)=>duzOst(b)-duzOst(a)),zat=DUZ.filter(x=>duzOst(x)<=0.004).sort((a,b)=>(b.zatvorenoTs||b.ts)-(a.zatvorenoTs||a.ts));
  const AU=autoDuznici().sort((a,b)=>b.dug-a.dug);const uk=otv.reduce((a,x)=>a+duzOst(x),0)+AU.reduce((a,x)=>a+x.dug,0);
@@ -1461,7 +1462,7 @@ function rDuznici(){const el=$('v-duznici');obaBadge();
   <div class="mut" style="font-size:12px">${x.datum?'od '+dFmt(x.datum)+' · ':''}dug ${eur(x.iznos)}${pl?` · plaćeno ${eur(pl)}`:''}${x.tel?` · <a href="tel:${esc(x.tel)}">${esc(x.tel)}</a>`:''}</div>
   ${(x.uplate||[]).length?`<div class="mut" style="font-size:12px">${x.uplate.map(u=>`${dFmt(u.datum)}: ${eur(u.iznos)}${u.za==='rad'?' (rad)':u.za==='mat'?' (materijal)':''}`).join(' · ')}</div>`:''}${x.napomena?`<div class="mut" style="font-size:12px">${esc(x.napomena)}</div>`:''}</div>
   <div style="text-align:right;white-space:nowrap"><div style="font-size:18px;font-weight:700;${o>0.004?'color:#b3261e':'color:#2e7d32'}">${o>0.004?eur(o):'plaćeno'}</div></div></div>
-  <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end">${o>0.004?`<button class="sm pri" data-dp="${esc(x.id)}">+ Uplata</button>${x.vrsta==='sve'&&+x.iznosRad>0&&!(x.uplate||[]).some(u=>u.za==='rad')?`<button class="sm" data-dza="rad" data-did="${esc(x.id)}">Platio rad</button>`:''}${x.vrsta==='sve'&&+x.iznosMat>0&&!(x.uplate||[]).some(u=>u.za==='mat')?`<button class="sm" data-dza="mat" data-did="${esc(x.id)}">Platio materijal</button>`:''}<button class="sm" data-dob="${esc(x.id)}">${x.obavijestenTs?'Obaviješten ponovno':'Obaviješten'}</button><button class="sm" data-dsve="${esc(x.id)}">Platio sve</button>`:''}<button class="sm" data-du="${esc(x.id)}">Uredi</button><button class="sm del" data-dd="${esc(x.id)}">×</button></div></div>`};
+  <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end">${o>0.004?`<button class="sm pri" data-dp="${esc(x.id)}">+ Uplata</button>`:''}${x.vrsta==='sve'&&+x.iznosRad>0?OKB((x.uplate||[]).some(u=>u.za==='rad'),'Platio rad',`data-dza="rad" data-did="${esc(x.id)}"`):''}${x.vrsta==='sve'&&+x.iznosMat>0?OKB((x.uplate||[]).some(u=>u.za==='mat'),'Platio materijal',`data-dza="mat" data-did="${esc(x.id)}"`):''}${OKB(!!x.obavijestenTs,'Obaviješten',`data-dob="${esc(x.id)}"`)}${OKB(o<=0.004,'Platio sve',`data-dsve="${esc(x.id)}"`)}<button class="sm" data-du="${esc(x.id)}">Uredi</button><button class="sm del" data-dd="${esc(x.id)}">×</button></div></div>`};
  el.innerHTML=`<div class="card"><div class="row" style="align-items:center"><h2 class="sp" style="margin:0">Dužnici</h2><button class="sm pri" id="duz-add">+ Dodaj</button></div>
   <p class="mut" style="margin:6px 0 0">Tko ti duguje i koliko. Upiši uplate kako stižu. Vidiš samo ti.</p>
   <div style="margin-top:10px;font-size:15px">Ukupno ti duguju: <b style="font-size:20px;color:#b3261e">${eur(uk)}</b> <span class="mut">(${otv.length+AU.length})</span></div></div>
@@ -1469,7 +1470,7 @@ function rDuznici(){const el=$('v-duznici');obaBadge();
    <div class="mut" style="font-size:12px">${jePon(k)?'Ponuda':'Dokument'}${k.br?' br. '+k.br:''}${k.zavrsenoTs?' · završeno '+dFmt(danKey(k.zavrsenoTs)):''}${k.matPla?' · materijal plaćen':''}${k.radPla?' · rad plaćen':''}</div>${k.duzObavTs?`<div style="font-size:12px;color:#2d55b5">📣 obaviješten ${dFmt(danKey(k.duzObavTs))}${k.duzObavPuta>1?' ('+k.duzObavPuta+'×)':''}</div>`:''}
    ${(k.matPla||k.radPla)?`<div class="mut" style="font-size:12px">materijal ${eur(x.mat)} · rad ${eur(x.rad)}</div>`:''}</div>
    <div style="text-align:right;white-space:nowrap"><div style="font-size:18px;font-weight:700;color:#b3261e">${eur(x.dug)}</div></div></div>
-   <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end"><button class="sm" data-aotv="${esc(k.id)}">Otvori dokument</button>${!k.matPla&&x.mat>0.004?`<button class="sm" data-apl="matPla" data-akid="${esc(k.id)}">Platio materijal</button>`:''}${!k.radPla&&x.rad>0.004?`<button class="sm" data-apl="radPla" data-akid="${esc(k.id)}">Platio rad</button>`:''}<button class="sm" data-aob="${esc(k.id)}">${k.duzObavTs?'Obaviješten ponovno':'Obaviješten'}</button><button class="sm" data-apl="placeno" data-akid="${esc(k.id)}">Platio sve</button></div></div>`}).join('')}</div>`:''}
+   <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end"><button class="sm" data-aotv="${esc(k.id)}">Otvori dokument</button>${x.mat>0.004?OKB(!!k.matPla,'Platio materijal',`data-apl="matPla" data-akid="${esc(k.id)}"`):''}${x.rad>0.004?OKB(!!k.radPla,'Platio rad',`data-apl="radPla" data-akid="${esc(k.id)}"`):''}${OKB(!!k.duzObavTs,'Obaviješten',`data-aob="${esc(k.id)}"`)}${OKB(false,'Platio sve',`data-apl="placeno" data-akid="${esc(k.id)}"`)}</div></div>`}).join('')}</div>`:''}
   <div class="card">${AU.length?'<h3 style="margin:0 0 6px">Upisani ručno</h3>':''}${otv.length?otv.map(red).join(''):`<p class="mut">${AU.length?'Nema ručno upisanih dužnika.':'Nitko ti ne duguje.'}</p>`}</div>
   ${zat.length?`<details class="card"><summary><b>Plaćeno</b> <span class="mut">(${zat.length})</span></summary>${zat.map(red).join('')}</details>`:''}`;
  const forma=x=>{x=x||{};otvori(`<h3>${x.id?'Uredi dužnika':'Novi dužnik'}</h3>
@@ -1506,8 +1507,15 @@ function rDuznici(){const el=$('v-duznici');obaBadge();
     $('pq-x').onclick=zatvori;$('pq-da').onclick=async()=>{zatvori();await onDa()};
     if($('pq-dod'))$('pq-dod').onclick=async()=>{if(dodajTxt){zatvori();return onDodaj()}const v=parseFloat(($('pq-n').value||'').replace(/\./g,'').replace(',','.'));if(!(v>0)){$('pq-n').focus();return}zatvori();await onDodaj(Math.round(v*100)/100)}})};
   const obavMan=async x=>{await db.doc('duznici/'+x.id).update({obavijestenTs:Date.now(),obavijestenPuta:(+x.obavijestenPuta||0)+1});toast('Označeno: obaviješten')};
-  const sveMan=async x=>{await db.doc('duznici/'+x.id).update({uplate:[...(x.uplate||[]),{iznos:duzOst(x),datum:danKey(Date.now())}],zatvorenoTs:Date.now()});toast('Sve plaćeno ✓')};
+  const sveMan=async x=>{await db.doc('duznici/'+x.id).update({uplate:[...(x.uplate||[]),{iznos:duzOst(x),datum:danKey(Date.now()),sve:true}],zatvorenoTs:Date.now()});toast('Sve plaćeno ✓')};
   const dodajMan=async(x,fali,v)=>{const r=fali==='rad'?v:(+x.iznosRad||(x.vrsta==='rad'?+x.iznos:0)),m=fali==='mat'?v:(+x.iznosMat||(x.vrsta==='mat'?+x.iznos:0));const nx={vrsta:'sve',iznosRad:r,iznosMat:m,iznos:Math.round(((+x.iznos||0)+v)*100)/100};await db.doc('duznici/'+x.id).update(nx);return {...x,...nx}};
+  if(d.on==='1'){if(!b.dataset.c){b.dataset.c=1;b.textContent='Poništi oznaku?';return}b.disabled=true;
+   try{if(d.dob){await db.doc('duznici/'+d.dob).update({obavijestenTs:null,obavijestenPuta:0});toast('Oznaka maknuta');return}
+    if(d.dza){const x=f(d.did);if(!x)return;const up=(x.uplate||[]).filter(u=>u.za!==d.dza);await db.doc('duznici/'+x.id).update({uplate:up,zatvorenoTs:null});toast('Oznaka maknuta');return}
+    if(d.dsve){const x=f(d.dsve);if(!x)return;let up=(x.uplate||[]).slice();const k=up.map(u=>!!u.sve).lastIndexOf(true);if(k>=0)up.splice(k,1);else up.pop();await db.doc('duznici/'+x.id).update({uplate:up,zatvorenoTs:null});toast('Vraćeno u dužnike');return}
+    if(d.aob){await db.doc('kupci/'+d.aob).update({duzObavTs:null,duzObavPuta:0});toast('Oznaka maknuta');return}
+    if(d.apl){const k=K.get(d.akid);if(!k)return;await db.doc('kupci/'+k.id).update(placanjeUpd(k,d.apl));toast('Oznaka maknuta');return}
+   }catch(er){greska(er);b.disabled=false}return}
   try{if(d.dob||(d.dsve&&!b.dataset.c)){const x=f(d.dob||d.dsve);if(!x)return;const fali=x.provjeren?null:x.vrsta==='rad'?'mat':x.vrsta==='mat'?'rad':null;const akc0=d.dob?obavMan:sveMan;const akc=async y=>{if(fali&&y===x)await db.doc('duznici/'+x.id).update({provjeren:true});await akc0(y)};
     if(fali){pitaj(fali,d.dob?'Obaviješten – '+esc(x.ime):'Platio sve – '+esc(x.ime),()=>akc(x),async v=>{const nx=await dodajMan(x,fali,v);await akc(nx);toast(fali==='rad'?'Rad dodan':'Materijal dodan')});return}
     if(d.dob){b.disabled=true;await obavMan(x);return}}
@@ -1521,7 +1529,7 @@ function rDuznici(){const el=$('v-duznici');obaBadge();
    if(d.du){const x=f(d.du);if(x)forma(x);return}
    if(d.dp){const x=f(d.dp);if(x)uplata(x);return}
    if(d.dza){const x=f(d.did);if(!x)return;const izn=Math.min(d.dza==='rad'?+x.iznosRad:+x.iznosMat,duzOst(x));if(!b.dataset.c){b.dataset.c=1;b.textContent=`Platio ${eur(izn)}?`;return}b.disabled=true;const up=[...(x.uplate||[]),{iznos:izn,datum:danKey(Date.now()),za:d.dza}];const nov={...x,uplate:up};await db.doc('duznici/'+x.id).update({uplate:up,...(duzOst(nov)<=0.004?{zatvorenoTs:Date.now()}:{})});toast(d.dza==='rad'?'Rad plaćen ✓':'Materijal plaćen ✓');return}
-   if(d.dsve){const x=f(d.dsve);if(!x)return;if(!b.dataset.c){b.dataset.c=1;b.textContent=`Platio ${eur(duzOst(x))}?`;return}b.disabled=true;await db.doc('duznici/'+x.id).update({uplate:[...(x.uplate||[]),{iznos:duzOst(x),datum:danKey(Date.now())}],zatvorenoTs:Date.now()});toast('Sve plaćeno ✓');return}
+   if(d.dsve){const x=f(d.dsve);if(!x)return;if(!b.dataset.c){b.dataset.c=1;b.textContent=`Platio ${eur(duzOst(x))}?`;return}b.disabled=true;await db.doc('duznici/'+x.id).update({uplate:[...(x.uplate||[]),{iznos:duzOst(x),datum:danKey(Date.now()),sve:true}],zatvorenoTs:Date.now()});toast('Sve plaćeno ✓');return}
    if(d.dd){if(!b.dataset.c){b.dataset.c=1;b.textContent='Obriši?';return}b.disabled=true;await db.doc('duznici/'+d.dd).delete();toast('Obrisano')}}catch(er){greska(er);b.disabled=false}};
 }
 
