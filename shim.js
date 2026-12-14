@@ -340,7 +340,7 @@
       document.head.appendChild(st); }
     const g = document.createElement('button'); g.id = 'ak-gear'; g.type = 'button'; g.title = 'Postavke i odjava'; g.setAttribute('aria-label', 'Postavke i odjava'); g.setAttribute('aria-expanded', 'false'); g.textContent = '⚙';
     const m = document.createElement('div'); m.id = 'ak-meni'; m.hidden = true;
-    m.innerHTML = `<div class="ime">Prijavljen: <b>${esc(profil.ime)}</b></div>` + (profil.uloga === 'vlasnik' ? '<button class="sm" id="ak-kor" type="button">Postavke</button>' : '') + '<button class="sm" id="ak-odjava" type="button">Odjava iz aplikacije</button>';
+    m.innerHTML = `<div class="ime">Prijavljen: <b>${esc(profil.ime)}</b></div>` + '<button class="sm" id="ak-osv" type="button">↻ Osvježi aplikaciju</button>' + (profil.uloga === 'vlasnik' ? '<button class="sm" id="ak-kor" type="button">Postavke</button>' : '') + '<button class="sm" id="ak-odjava" type="button">Odjava iz aplikacije</button>';
     hd.appendChild(g); hd.appendChild(m);
     const zatvori = () => { m.hidden = true; g.setAttribute('aria-expanded', 'false'); const o = m.querySelector('#ak-odjava'); o.classList.remove('potvrdi'); o.textContent = 'Odjava iz aplikacije'; delete o.dataset.c; };
     g.onclick = e => { e.stopPropagation(); if (m.hidden) { m.hidden = false; g.setAttribute('aria-expanded', 'true'); } else zatvori(); };
@@ -348,6 +348,7 @@
     document.addEventListener('click', () => { if (!m.hidden) zatvori(); });
     const o = m.querySelector('#ak-odjava');
     o.onclick = () => { if (!o.dataset.c) { o.dataset.c = 1; o.classList.add('potvrdi'); o.textContent = 'Sigurno se odjaviti iz aplikacije?'; return; } sb.auth.signOut(); };
+    m.querySelector('#ak-osv').onclick = async () => { try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch (e) { } location.reload(); };
     const k = m.querySelector('#ak-kor'); if (k) k.onclick = () => { zatvori(); postavke(); };
   }
   function zadnje(t) {

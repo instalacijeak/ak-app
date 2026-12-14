@@ -389,6 +389,9 @@ async function napraviMinimax(k){
 }
 function dokRow(k){const s=kupStavke(k.id);const uk=iznos(s),nov=iznos(s.filter(m=>m.ts>(k.obrDo||0))),zad=Math.max(k.ts||0,...s.map(m=>m.ts||0));
  return `<div class="kr"><button class="kb" data-k="${esc(k.id)}"><span><b>${esc(k.naziv)}</b>${k.gradiliste?` <span style="font-weight:600">— ${esc(k.gradiliste)}</span>`:''}${k.zatvoren?' <span class="tag">zatvoren</span>':''}<br><span class="mut">${k.br?'Br. '+k.br+' · ':''}${dt(zad)}</span></span><span style="text-align:right;white-space:nowrap"><b>${eur(uk)}</b>${nov>0.004&&k.obrDo?`<br><span class="tag cu">neobračunato ${eur(nov)}</span>`:''}</span></button><div class="kst">${ST_K.map(([f,t,bg,c])=>{const sm=f!=='zavrseno'&&!isAdmin;const on=!!k[f];return `<button data-ks="${f}" data-kid="${esc(k.id)}" ${(!canWrite||sm)?'disabled':''} style="${on?`background:${bg};color:${c};border-color:${c}`:''}">${on?'✓ ':''}${t}</button>`}).join('')}${ST_P.slice(1).map(([f,t,bg,c])=>{const on=!!k[f];return `<button data-ks="${f}" data-kid="${esc(k.id)}" ${canWrite?'':'disabled'} style="${on?`background:${bg};color:${c};border-color:${c}`:''}">${on?'✓ ':''}${t}</button>`}).join('')}${k.radoviOd?`<span class="tag" style="background:#fdf0e4;color:#b5561f">Radovi ${esc(k.radoviOd.split('-').reverse().join('.'))}.</span>`:''}${isAdmin?`<button data-mm="${esc(k.id)}" style="${mmSty(k)}">${mmLbl(k)}</button><span style="flex:1"></span><button class="del" style="color:var(--bad)" data-kdel="${esc(k.id)}">Izbriši</button>`:''}</div></div>`}
+const rijesen=k=>!!k.placeno;
+const arhiva=(n,html,kljuc)=>`<details class="arh" data-arh="${kljuc}" ${st['arh_'+kljuc]?'open':''} style="margin-top:14px;border:1px dashed var(--line);border-radius:10px;padding:8px 10px"><summary style="cursor:pointer;padding:4px 0"><b>📁 Riješeno – sve plaćeno</b> <span class="mut">(${n})</span></summary><div class="kl" style="margin-top:8px">${html}</div></details>`;
+const arhPrati=el=>el.querySelectorAll('details.arh').forEach(d=>d.ontoggle=()=>{st['arh_'+d.dataset.arh]=d.open});
 const zadnji=k=>Math.max(k.ts||0,...kupStavke(k.id).map(m=>m.ts||0));
 function dokKlik(box){box.onclick=async e=>{const mm=e.target.closest('[data-mm]');if(mm){const k=K.get(mm.dataset.mm);if(k)napraviMinimax(k);return}const kd=e.target.closest('[data-kdel]');if(kd){const k=K.get(kd.dataset.kdel);if(!k)return;if(!kd.dataset.c){kd.dataset.c=1;kd.textContent='Sigurno obrisati?';return}kd.disabled=true;try{await db.doc('kupci/'+k.id).update({obrisan:true,obrisanTs:Date.now(),obrisanUid:uid||''});toast('Dokument obrisan')}catch(er){greska(er);kd.disabled=false}return}
   const s2=e.target.closest('[data-ks]');if(s2){const k=K.get(s2.dataset.kid),f=s2.dataset.ks;if(!k)return;const on=!k[f];s2.disabled=true;try{await db.doc('kupci/'+k.id).update(placanjeUpd(k,f));toast(on?'Označeno':'Oznaka maknuta')}catch(er){greska(er);s2.disabled=false}return}
@@ -419,12 +422,12 @@ function rDok(){
  <button class="pri big" id="d-ok" ${canWrite?'':'disabled'}>${st.mod==='ponude'?'Otvori novu ponudu':'Otvori novi dokument'}</button></div></div>
  <div class="card"><h2 style="margin-bottom:12px">${st.mod==='ponude'?'Ponude':'Dokumenti'}</h2>
  <div class="row" style="margin:0 0 12px"><input id="d-q" class="sp" placeholder="Traži kupca, gradilište ili broj" value="${esc(st.dq||'')}" style="flex:1 1 200px"><select id="d-f" style="flex:0 1 200px">${KF_OPT(st.kf)}</select></div>
- <div class="kl">${list.length?list.map(x=>dokRow(x.k)).join(''):'<p class="mut">Nema dokumenata.</p>'}</div></div>`;
+ ${(()=>{const sk=(st.kf||'svi')==='placeno'||q;const akt=sk?list:list.filter(x=>!rijesen(x.k)),rij=sk?[]:list.filter(x=>rijesen(x.k));return `<div class="kl">${akt.length?akt.map(x=>dokRow(x.k)).join(''):'<p class="mut">'+(rij.length?'Sve je riješeno.':'Nema dokumenata.')+'</p>'}</div>${rij.length?arhiva(rij.length,rij.map(x=>dokRow(x.k)).join(''),'dok'):''}`})()}</div>`;
  const ok=async()=>{const n=$('d-k').value.trim();if(!n){$('d-k').focus();toast('Upiši kupca');return}$('d-ok').disabled=true;if(!await noviDok(n,$('d-g').value.trim()))$('d-ok').disabled=false};
  $('d-ok').onclick=ok;$('d-g').onkeydown=e=>{if(e.key==='Enter')ok()};
  $('d-f').onchange=e=>{st.kf=e.target.value;rDok()};
  $('d-q').oninput=e=>{st.dq=e.target.value;const p=e.target.selectionStart;rDok();$('d-q').focus();$('d-q').setSelectionRange(p,p)};
- dokKlik(el.querySelectorAll('.kl')[0]);
+ el.querySelectorAll('.kl').forEach(dokKlik);arhPrati(el);
 }
 function rKupci(){
  const el=$('v-kupci');
@@ -435,18 +438,20 @@ function rKupci(){
   el.innerHTML=`<div class="crumb"><button class="sm" id="g-nat">← Svi kupci</button></div><div class="card"><div class="row"><h2 class="sp">${esc(g.naziv)}</h2><b>${eur(uk)}</b></div><p class="mut" style="margin:4px 0 12px">${g.docs.length} ${g.docs.length===1?'dokument':'dokumenata'}</p>
   <div class="row" style="margin-bottom:12px"><input id="g-g" class="sp" placeholder="Gradilište za novi dokument" style="flex:1 1 200px"><button class="pri" id="g-ok" ${canWrite?'':'disabled'}>+ Novi dokument</button></div>
   <div class="row" style="margin-bottom:12px"><span class="sp"></span><select id="g-f" style="flex:0 1 200px">${KF_OPT(st.kf)}</select></div>
-  <div class="kl">${docs.length?docs.map(dokRow).join(''):'<p class="mut">Nema dokumenata.</p>'}</div></div>`;
+  ${(()=>{const sk=(st.kf||'svi')==='placeno';const akt=sk?docs:docs.filter(k=>!rijesen(k)),rij=sk?[]:docs.filter(rijesen);return `<div class="kl">${akt.length?akt.map(dokRow).join(''):'<p class="mut">'+(rij.length?'Sve je riješeno.':'Nema dokumenata.')+'</p>'}</div>${rij.length?arhiva(rij.length,rij.map(dokRow).join(''),'grp'):''}`})()}</div>`;
   $('g-nat').onclick=()=>{st.kgr=null;rKupci();scrollTo(0,0)};
   $('g-f').onchange=e=>{st.kf=e.target.value;rKupci()};
   const ok=async()=>{$('g-ok').disabled=true;if(!await noviDok(g.naziv,$('g-g').value.trim()))$('g-ok').disabled=false};$('g-ok').onclick=ok;$('g-g').onkeydown=e=>{if(e.key==='Enter')ok()};
-  dokKlik(el.querySelector('.kl'));return}
+  el.querySelectorAll('.kl').forEach(dokKlik);arhPrati(el);return}
  st.kgr=null;const q=norm(st.kq);
  const list=[...gr.entries()].filter(([key,g])=>!q||key.includes(q)||g.docs.some(k=>norm((k.gradiliste||'')+' '+(k.adresa||'')).includes(q))).map(([key,g])=>({key,g,uk:g.docs.reduce((s,k)=>s+iznos(kupStavke(k.id)),0),z:Math.max(...g.docs.map(zadnji)),nep:g.docs.filter(k=>!k.placeno&&kupStavke(k.id).length).length})).sort((a,b)=>b.z-a.z);
  el.innerHTML=`<div class="card"><h2 style="margin-bottom:12px">Kupci</h2>
  <input id="k-q" placeholder="Traži kupca ili gradilište" value="${esc(st.kq)}" style="margin:0 0 12px">
- <div class="kl">${list.length?list.map(x=>`<button class="kb" data-g="${esc(x.key)}" style="border:1px solid var(--line);border-radius:10px"><span><b>${esc(x.g.naziv)}</b><br><span class="mut">${x.g.docs.length} ${x.g.docs.length===1?'dokument':'dokumenata'} · ${dt(x.z)}</span></span><span style="text-align:right;white-space:nowrap"><b>${eur(x.uk)}</b>${x.nep?`<br><span class="tag cu">neplaćeno: ${x.nep}</span>`:''}</span></button>`).join(''):'<p class="mut">Još nema kupaca. Otvori novi dokument.</p>'}</div></div>`;
+ ${(()=>{const btn=x=>`<button class="kb" data-g="${esc(x.key)}" style="border:1px solid var(--line);border-radius:10px"><span><b>${esc(x.g.naziv)}</b><br><span class="mut">${x.g.docs.length} ${x.g.docs.length===1?'dokument':'dokumenata'} · ${dt(x.z)}</span></span><span style="text-align:right;white-space:nowrap"><b>${eur(x.uk)}</b>${x.nep?`<br><span class="tag cu">neplaćeno: ${x.nep}</span>`:''}</span></button>`;
+  const gotov=x=>x.g.docs.length&&x.g.docs.every(rijesen);const akt=q?list:list.filter(x=>!gotov(x)),rij=q?[]:list.filter(gotov);
+  return `<div class="kl">${akt.length?akt.map(btn).join(''):'<p class="mut">'+(rij.length?'Sve je riješeno.':'Još nema kupaca. Otvori novi dokument.')+'</p>'}</div>${rij.length?arhiva(rij.length,rij.map(btn).join(''),'kup'):''}`})()}</div>`;
  $('k-q').oninput=e=>{st.kq=e.target.value;const p=e.target.selectionStart;rKupci();$('k-q').focus();$('k-q').setSelectionRange(p,p)};
- el.querySelector('.kl').onclick=e=>{const b=e.target.closest('[data-g]');if(b){st.kgr=b.dataset.g;rKupci();scrollTo(0,0)}};
+ el.querySelectorAll('.kl').forEach(x=>x.onclick=e=>{const b=e.target.closest('[data-g]');if(b){st.kgr=b.dataset.g;rKupci();scrollTo(0,0)}});arhPrati(el);
 }
 const redStavke=x=>{const n=(x.art&&A.get(x.art)?A.get(x.art).naziv:(x.m&&x.m.naziv)||'').toLowerCase();if(x.art&&x.art!=='potrosni'&&!/potrošni materijal/.test(n))return 0;if(/potrošni/.test(n))return 1;if(/dostav|prijevoz/.test(n))return 2;return 3};
 function agregat(list){const g=new Map();for(const m of list){const key=(m.art||'x:'+(m.naziv||''))+'|'+m.cijena;if(!g.has(key))g.set(key,{art:m.art,m,cijena:+m.cijena||0,kol:0});const gx=g.get(key);gx.kol+=predznak(m)*(+m.kol||0);if(m.nap&&m.t!=='povrat'){gx.op=gx.op||new Set();gx.op.add(m.nap)}}return [...g.values()].filter(x=>Math.abs(x.kol)>0.0001).sort((x,y)=>redStavke(x)-redStavke(y))}
