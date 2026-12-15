@@ -716,12 +716,13 @@ function rKatalog(){
   const crumb=st.path.length?`<div class="crumb"><button class="sm" data-go="0">⌂ Mape</button>${st.path.map((p,i)=>`<span class="mut">›</span>${i<st.path.length-1?`<button class="lnk" data-go="${i+1}">${esc(p)}</button>`:`<h2 style="font-size:24px">${esc(p)}</h2>`}`).join('')}</div>`:'';
   body=`${crumb}${nis?`<button class="sm" id="c-nis" style="margin-bottom:12px;color:var(--bad)">${nis} artikala ispod minimuma u ${LOK[st.lok]} — prikaži</button>`:''}
   ${subs.length?`<div class="kats">${subs.map(m=>{const all=[...A.values()].filter(a=>{const p=pathOf(a);return m.p.every((x,i)=>p[i]===x)});const kom=all.reduce((s,a)=>s+Math.max(0,stanje(a.id,st.lok)),0);const ni=all.filter(a=>ispod(a,st.lok)).length;
-   return `<button class="kat" data-map="${esc(m.p.join('\u0001'))}"><div class="ph">${m.img&&/^cov\/[a-z0-9]+\.jpg$/.test(m.img)?`<img src="${m.img}" alt="" loading="lazy">`:NOIMG}</div><div class="t">${esc(m.p[m.p.length-1])}<small>${kol(kom)} kom u ${LOK[st.lok]} · ${all.length} art.${ni?` · <span style="color:var(--bad)">${ni} ispod min.</span>`:''}</small></div></button>`}).join('')}</div>`:''}
+   return `<button class="kat" data-map="${esc(m.p.join('\u0001'))}"><div class="ph">${m.img&&/^cov\/[a-z0-9]+\.jpg$/.test(m.img)?`<img src="${m.img}" alt="" decoding="async">`:NOIMG}</div><div class="t">${esc(m.p[m.p.length-1])}<small>${kol(kom)} kom u ${LOK[st.lok]} · ${all.length} art.${ni?` · <span style="color:var(--bad)">${ni} ispod min.</span>`:''}</small></div></button>`}).join('')}</div>`:''}
   ${its.length?`${subs.length?'<h3 class="podh">Artikli</h3>':''}<div class="grid">${its.map(kartica).join('')}</div>`:''}
   ${!subs.length&&!its.length?'<p class="mut">Mapa je prazna.</p>':''}
   ${isAdmin&&st.path.length?'<div class="row" style="margin-top:16px"><button id="c-novi">+ Novi artikl u ovoj mapi</button></div>':''}`;
  }
- el.innerHTML=`${mode}<div class="row" style="margin-bottom:12px"><input id="c-q" class="sp" placeholder="Traži u katalogu (npr. koljeno 18, kuglasti 3/4, zelena kutija)" value="${esc(st.q)}"></div>${body}`;
+ const html=`${mode}<div class="row" style="margin-bottom:12px"><input id="c-q" class="sp" placeholder="Traži u katalogu (npr. koljeno 18, kuglasti 3/4, zelena kutija)" value="${esc(st.q)}"></div>${body}`;
+ if(el.__h!==html){el.innerHTML=html;el.__h=html}
  const qi=$('c-q');qi.oninput=e=>{st.q=e.target.value;const p=e.target.selectionStart;rKatalog();$('c-q').focus();$('c-q').setSelectionRange(p,p)};
  if($('m-prem'))$('m-prem').onclick=()=>{st.prem=false;location.hash='#premjesti';scrollTo(0,0)};
  if($('m-prim'))$('m-prim').onclick=()=>{st.prim=false;location.hash='#roba';scrollTo(0,0)};
